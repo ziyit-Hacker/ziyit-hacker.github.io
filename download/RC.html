@@ -41,6 +41,9 @@
     <script src="../assets/Cookie.js"></script>
     <script src="../assets/xss_guard.js?v=20261114"></script>
     <script src="../assets/ziyit_api.js?v=20261122a"></script>
+    <!-- 本地 Markdown 渲染依赖：避免 CDN 不可用或加载顺序晚于内联脚本导致“内容渲染组件未加载” -->
+    <script src="../assets/marked.min.js?v=12.0.2"></script>
+    <script src="../assets/purify.min.js?v=3.1.7"></script>
     <style>        @import url('https://use.fontawesome.com/releases/v5.11.2/css/all.css');
         * {
             margin: 0;
@@ -3403,8 +3406,6 @@ loadModDownload();
     });
     loadBugs();
 })();</script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 <script src="../assets/ziyit-theme.js"></script>
     <script src="../assets/button-loading.js?v=1"></script>
 </body>
