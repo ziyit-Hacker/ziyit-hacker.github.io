@@ -312,6 +312,27 @@
         }
         return html + "</div>";
     }
+    function triggerFileDownload(url, filename) {
+        var a = document.createElement("a");
+        a.href = url;
+        if (filename) a.download = filename;
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+    function responseFilename(res, fallback) {
+        var cd = res.headers.get("content-disposition") || "";
+        var m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+        if (m && m[1]) {
+            try {
+                return decodeURIComponent(m[1]);
+            } catch (e) {
+                return m[1];
+            }
+        }
+        return fallback;
+    }
     function downloadDlc(modId, modName) {
         if (!ZIYIT_API.getToken()) {
             alert("请先登录");
@@ -324,24 +345,38 @@
                 window.location.href = "./";
                 return;
             }
-            if (res.status === 403) {
-                return res.json().then(function(d) {
-                    alert(d && d.detail || "您未拥有该扩展包");
+            var ct = (res.headers.get("content-type") || "").toLowerCase();
+            // 后端失败或需要跳转时会返回 JSON/纯文本：解析提示/下载地址，绝不把这类内容当文件保存
+            if (!res.ok || /application\/json|text\//.test(ct)) {
+                return res.text().then(function(text) {
+                    var data = null;
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {}
+                    var link = data && (data.downloadUrl || data.download_url || data.url || data.link || data.href);
+                    if (typeof link === "string" && link) {
+                        var abs = link;
+                        try {
+                            abs = new URL(link, res.url).href;
+                        } catch (e) {}
+                        if (/^https?:/i.test(abs)) {
+                            triggerFileDownload(abs, modName + ".rcm");
+                            return;
+                        }
+                    }
+                    var msg = data && (data.detail || data.message || data.error || data.msg);
+                    if (msg && typeof msg !== "string") msg = JSON.stringify(msg);
+                    if (!msg && !data && text && text.length < 300) msg = text.trim();
+                    alert(msg || (res.status === 403 ? "您未拥有该扩展包" : "下载失败，请稍后再试"));
                 });
-            }
-            if (!res.ok) {
-                alert("下载失败，请稍后再试");
-                return;
             }
             return res.blob().then(function(blob) {
                 var url = URL.createObjectURL(blob);
-                var a = document.createElement("a");
-                a.href = url;
-                a.download = modName + ".rcm";
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                triggerFileDownload(url, responseFilename(res, modName + ".rcm"));
+                // 延迟释放，避免个别浏览器在点击后立即回收导致下载被取消
+                setTimeout(function() {
+                    URL.revokeObjectURL(url);
+                }, 1000);
             });
         }).catch(function() {
             alert("服务器连接失败，请稍后再试");
