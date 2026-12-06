@@ -1,4 +1,4 @@
-## Release Control 26.9-snapshot-26W49A 更新说明
+## Release Control 26.9 更新说明
 
 ### 一、新增功能
 
@@ -25,6 +25,7 @@
 - **RCVE-26.9-26.9-002**：修复菜单权限门控在界面创建时一次性判定、专业版密钥激活后大量功能入口仍为禁用的问题，菜单状态现随权限等级实时刷新并覆盖全部受控项。
 - **RCVE-26.9-26.9-003**：修复以 RC 长期凭据登录后 DLC 归属判定失败导致 DLC 无法加载、市场下载静默失效的问题，包含占位符被当作有效密钥返回、下载地址缺失时静默返回、`_authorized_dlcs` 从未赋值三处缺陷。
 - 修复旧更新接口（`get_version_list`、`get_hash_dict`、`get_download_url`）下线后残留调用导致的更新流程异常。
+- 修复在 Tcl/Tk 9（Python 3.14）环境下 `tkinterdnd2` 自带的 tkdnd 扩展仅支持 Tcl 8.x，导致程序启动即崩溃（`Unable to load tkdnd library`）的问题：现自动回退到 Win32 原生拖放（`WM_DROPFILES`），MOD/DLC 管理窗口的拖拽安装照常可用。
 - 修复拖拽窗口异常关闭后进程停留在低权限状态的问题（新增提权看门狗）。
 
 ---
@@ -40,7 +41,7 @@
 
 - **制作团队**：ZIYIT STUDIO
 - **软件名称**：Release Control
-- **软件版本**：26.9-snapshot-26W49A
-- **版本类型**：快照版（Snapshot）
+- **软件版本**：26.9
+- **版本类型**：正式版
 - **软件主页**：[https://ziyit-hacker.github.io/download/RC](https://ziyit-hacker.github.io/download/RC)
 - **电子邮箱**：ziyitstudio@qq.com

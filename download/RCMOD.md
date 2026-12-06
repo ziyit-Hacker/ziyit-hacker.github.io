@@ -1,6 +1,6 @@
 # Release Control MOD/DLC 系统开发者文档
 
-**版本**: 26.9-snapshot-26W49A
+**版本**: 26.9
 **最后更新**: 2026-12-06
 
 ---
@@ -491,7 +491,7 @@ main.py --pack <source_dir> --output <out.rcm>
 
 #### `app.version`
 - 类型：`str`
-- 说明：主程序版本号，如 `"26.8"` 或 `"26.9-snapshot-26W49A"`。
+- 说明：主程序版本号，如 `"26.8"` 或 `"26.9"`。
 
 #### `app.running`
 - 类型：`bool`
@@ -1709,7 +1709,7 @@ return result
 - MOD 代码中 **不得** 定义与下列内部符号同名的变量、函数或类，以避免命名冲突和潜在的安全风险。
 - 违反上述规则可能导致 MOD 加载失败、程序异常、安全拦截或未来版本不兼容，开发者需自行承担后果。
 
-以下为当前 Release Control 主程序（版本 26.9-snapshot-26W49A）中 **所有顶层内部符号** 的完整列表，它们属于禁止事项（非公开 API，不可引用或重定义）：
+以下为当前 Release Control 主程序（版本 26.9）中 **所有顶层内部符号** 的完整列表，它们属于禁止事项（非公开 API，不可引用或重定义）：
 
 **内部类（共 77 个）**：
 `UserExit`, `ModConfig`, `CloudTeachingKiller`, `WhitelistManager`, `ProcessHistoryManager`, `MonitorTask`, `MonitorManagerDialog`, `WhitelistDialog`, `ProcessHistoryChart`, `QRCodeTool`, `PasswordInputDialog`, `DecryptPasswordDialog`, `ConversationDialog`, `PublicKeyDialog`, `PeerPublicKeyDialog`, `EncryptedKeyDialog`, `WaitForKeyDialog`, `SecretMessageApp`, `AutoMessageSender`, `Enigma`, `HardwareFingerprint`, `EnhancedLicenseManager`, `LicenseDialog`, `LicenseInfoDialog`, `ReactivateDialog`, `LanguageSelectorDialog`, `SettingsDialog`, `DeveloperSettingsDialog`, `UpdateDialog`, `UpdateSecurityDialog`, `PauseUpdateDialog`, `DownloadWindow`, `MarketDownloadWindow`, `DeveloperAuthDialog`, `DeveloperModeDialog`, `AboutDialog`, `StartupManagerDialog`, `HostsManagerDialog`, `CryptoManager`, `PasswordToolWindow`, `ZipCracker`, `DictionaryGenerator`, `FileDestroyer`, `FileProgressWindow`, `NetworkConnectionsViewer`, `NetworkViewerPage`, `RealTimeProcessChart`, `RealTimeMonitorPage`, `MemoryCleaner`, `ProcessPriorityManager`, `ProcessAffinityManager`, `ProcessTranslationManager`, `ProcessNameTranslator`, `ProcessContextMenu`, `ProcessJobManager`, `ProcessSuspendManager`, `ProcessDelayManager`, `ProcessAnalyzer`, `ProcessLimitDialog`, `ProcessDelayDialog`, `ProcessAnalysisDialog`, `ThemeManager`, `PackToolGUIStandalone`, `EncryptModeDialog`, `ModManagerDialog`, `DlcManagerDialog`, `UninstallWindow`, `ModManager`, `ModMarketDialog`, `AppDictProxy`, `InputSafetyGuard`, `ImpacketRuntime`, `ImpacketSmbClient`, `ImpacketRegistryClient`, `ImpacketRpcClient`, `ImpacketServiceClient`, `SystemLauncher`
