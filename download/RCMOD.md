@@ -1,7 +1,7 @@
 # Release Control MOD/DLC 系统开发者文档
 
-**版本**: 26.8
-**最后更新**: 2026-07-15
+**版本**: 26.9-snapshot-26W49A
+**最后更新**: 2026-12-06
 
 ---
 
@@ -151,7 +151,7 @@ Release Control 采用模块化架构，核心功能与扩展功能分离：
 
 5. **安装**
  - 将 `MyFirstMod.rcm` 放入程序根目录的 `Mods/` 文件夹（若不存在则创建）
- - 或者直接拖拽 `.rcm` 文件到主程序窗口
+ - 或者打开 `MOD` → `管理 MOD`，把 `.rcm` 文件拖入该管理窗口（主窗口不接收拖放，以保持管理员权限；管理窗口打开时会自动降权，关闭后自动恢复）
  - 重启程序，在 `MOD` 菜单下即可看到 `Hello` 项
 
 ### 2.3 使用 GUI 打包工具
@@ -297,6 +297,73 @@ json.dump(config, f, ensure_ascii=False, indent=2)
 
 ---
 
+### 3.6 加密与跳过规则（EncryptSkip）
+
+DLC（`License` 为 `DLC`）在打包时会对源码目录内所有文件做 AES-128-CBC 加密，加密后文件以 `.rce` 后缀写入安装包，DLC 加载时自动解密到临时目录。部分资源本身已是压缩/加密格式（图片、视频、字体等），重复加密会明显增大体积并拖慢加载，此时可通过 `EncryptSkip` 指定不加密的文件或文件夹。
+
+#### 字段定义
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `EncryptSkip` | array | 否 | 不参与加密的相对路径模式列表，DLC 有效，MOD 忽略 |
+
+#### 默认始终跳过的内容
+
+无论是否配置 `EncryptSkip`，以下内容都不会被加密：
+
+- `ModConfig.json`
+- 所有 `.rce` 文件（避免重复加密）
+- `rely/` 目录及其全部子内容
+
+#### 模式语法
+
+- 路径一律使用 `/` 分隔，大小写不敏感，`\` 会被自动转成 `/`
+- 以 `/` 结尾表示目录，匹配该目录及其所有子内容，可出现在任意层级
+- 其余按 `fnmatch` 通配符匹配，支持 `*`、`?`、`[seq]`
+- 不带目录前缀的模式可匹配任意层级下的同名文件
+
+| 示例 | 效果 |
+| --- | --- |
+| `IMG/` | 跳过 `IMG` 目录及该目录下所有文件 |
+| `lang/*.json` | 跳过 `lang` 目录下所有 JSON 文件 |
+| `*.png` | 跳过任意层级下所有 PNG 文件 |
+| `assets/img/` | 跳过 `assets/img/` 目录（仅该层级路径） |
+
+#### 配置示例
+
+```json
+{
+  "Name": "FloatingWindow",
+  "License": "DLC",
+  "Version": "1.0.0",
+  "EncryptSkip": ["IMG/", "lang/*.json"],
+  "Path": {
+    "MainCode": "main.py"
+  },
+  "Menu": []
+}
+```
+
+#### GUI 打包
+
+在「打包工具」窗口底部的「加密跳过」列表中逐条添加模式即可，打包时这些模式会写入生成的 `ModConfig.json` 的 `EncryptSkip` 字段并立即生效。
+
+#### CLI 打包
+
+CLI 打包直接读取源目录 `ModConfig.json` 的 `EncryptSkip` 字段，无需额外参数：
+
+```
+main.py --pack <source_dir> --output <out.rcm>
+```
+
+#### 注意事项
+
+- 跳过加密的文件在安装包内以明文存在，任何人解压 `.rcm` 后都能直接查看或替换
+- `__pycache__`、`*.pyc` 等中间产物不应出现在源码目录，建议在打包前清理
+- 目录路径必须以 `/` 结尾才会按目录匹配，否则按普通通配符处理
+
+---
+
 ## 4. MOD/DLC 加载流程
 
 程序启动时自动执行以下加载流程：
@@ -424,7 +491,7 @@ json.dump(config, f, ensure_ascii=False, indent=2)
 
 #### `app.version`
 - 类型：`str`
-- 说明：主程序版本号，如 `"26.7-snapshot-26W26B"`。
+- 说明：主程序版本号，如 `"26.8"` 或 `"26.9-snapshot-26W49A"`。
 
 #### `app.running`
 - 类型：`bool`
@@ -599,11 +666,6 @@ json.dump(config, f, ensure_ascii=False, indent=2)
 - **参数**：
 - `batch` (list)：一批进程数据
 - **说明**：批量添加进程到树形视图（优化性能）。
-
-#### `app.save_unlocalized_processes(unlocalized_processes)`
-- **参数**：
-- `unlocalized_processes` (set)：未本地化的进程名集合
-- **说明**：将未本地化的进程名保存到 `exe.log`，供翻译贡献者参考。
 
 ### 5.5 进程监控方法
 
@@ -795,12 +857,12 @@ json.dump(config, f, ensure_ascii=False, indent=2)
 
 #### `app.setup_drag_drop()`
 - **参数**：无
-- **说明**：设置拖拽安装支持，允许用户将 `.rcm` 文件拖入窗口。
+- **说明**：主窗口**不注册**拖放目标（保留管理员权限），仅挂载 UIPI 消息过滤器。`.rcm` 拖放由 `管理 MOD` / `管理 DLC` 窗口自行注册，这两个窗口打开时会自动降权、关闭后自动恢复权限。
 
 #### `app.on_drop(event)`
 - **参数**：
 - `event`：拖拽事件对象
-- **说明**：处理拖拽事件，自动安装 `.rcm` 文件。
+- **说明**：主程序已移除主窗口拖放处理；该方法仅存在于 `ModManagerDialog` / `DlcManagerDialog` 内部，MOD 代码不应调用。
 
 #### `app.open_mod_manager()`
 - **参数**：无
@@ -1647,13 +1709,13 @@ return result
 - MOD 代码中 **不得** 定义与下列内部符号同名的变量、函数或类，以避免命名冲突和潜在的安全风险。
 - 违反上述规则可能导致 MOD 加载失败、程序异常、安全拦截或未来版本不兼容，开发者需自行承担后果。
 
-以下为当前 Release Control 主程序（版本 26.7-snapshot-26W26B）中 **所有顶层内部符号** 的完整列表，它们属于禁止事项（非公开 API，不可引用或重定义）：
+以下为当前 Release Control 主程序（版本 26.9-snapshot-26W49A）中 **所有顶层内部符号** 的完整列表，它们属于禁止事项（非公开 API，不可引用或重定义）：
 
-**内部类（共 70 个）**：
-`UserExit`, `ModConfig`, `CloudTeachingKiller`, `WhitelistManager`, `ProcessHistoryManager`, `MonitorTask`, `MonitorManagerDialog`, `WhitelistDialog`, `ProcessHistoryChart`, `QRCodeTool`, `PasswordInputDialog`, `DecryptPasswordDialog`, `ConversationDialog`, `PublicKeyDialog`, `PeerPublicKeyDialog`, `EncryptedKeyDialog`, `WaitForKeyDialog`, `SecretMessageApp`, `AutoMessageSender`, `Enigma`, `HardwareFingerprint`, `EnhancedLicenseManager`, `LicenseDialog`, `PersonalLicenseDialog`, `PersonalLicenseValidator`, `LicenseInfoDialog`, `ReactivateDialog`, `LanguageSelectorDialog`, `SettingsDialog`, `DeveloperSettingsDialog`, `UpdateDialog`, `DownloadWindow`, `DeveloperAuthDialog`, `DeveloperModeDialog`, `AboutDialog`, `StartupManagerDialog`, `HostsManagerDialog`, `CryptoManager`, `PasswordToolWindow`, `ZipCracker`, `DictionaryGenerator`, `FileDestroyer`, `FileProgressWindow`, `NetworkConnectionsViewer`, `NetworkViewerPage`, `RealTimeProcessChart`, `RealTimeMonitorPage`, `MemoryCleaner`, `ProcessPriorityManager`, `ProcessAffinityManager`, `ProcessTranslationManager`, `ProcessContextMenu`, `ProcessJobManager`, `ProcessSuspendManager`, `ProcessDelayManager`, `ProcessAnalyzer`, `ProcessLimitDialog`, `ProcessDelayDialog`, `ProcessAnalysisDialog`, `ThemeManager`, `PackToolGUIStandalone`, `ModManagerDialog`, `DlcManagerDialog`, `UninstallWindow`, `ModManager`
+**内部类（共 77 个）**：
+`UserExit`, `ModConfig`, `CloudTeachingKiller`, `WhitelistManager`, `ProcessHistoryManager`, `MonitorTask`, `MonitorManagerDialog`, `WhitelistDialog`, `ProcessHistoryChart`, `QRCodeTool`, `PasswordInputDialog`, `DecryptPasswordDialog`, `ConversationDialog`, `PublicKeyDialog`, `PeerPublicKeyDialog`, `EncryptedKeyDialog`, `WaitForKeyDialog`, `SecretMessageApp`, `AutoMessageSender`, `Enigma`, `HardwareFingerprint`, `EnhancedLicenseManager`, `LicenseDialog`, `LicenseInfoDialog`, `ReactivateDialog`, `LanguageSelectorDialog`, `SettingsDialog`, `DeveloperSettingsDialog`, `UpdateDialog`, `UpdateSecurityDialog`, `PauseUpdateDialog`, `DownloadWindow`, `MarketDownloadWindow`, `DeveloperAuthDialog`, `DeveloperModeDialog`, `AboutDialog`, `StartupManagerDialog`, `HostsManagerDialog`, `CryptoManager`, `PasswordToolWindow`, `ZipCracker`, `DictionaryGenerator`, `FileDestroyer`, `FileProgressWindow`, `NetworkConnectionsViewer`, `NetworkViewerPage`, `RealTimeProcessChart`, `RealTimeMonitorPage`, `MemoryCleaner`, `ProcessPriorityManager`, `ProcessAffinityManager`, `ProcessTranslationManager`, `ProcessNameTranslator`, `ProcessContextMenu`, `ProcessJobManager`, `ProcessSuspendManager`, `ProcessDelayManager`, `ProcessAnalyzer`, `ProcessLimitDialog`, `ProcessDelayDialog`, `ProcessAnalysisDialog`, `ThemeManager`, `PackToolGUIStandalone`, `EncryptModeDialog`, `ModManagerDialog`, `DlcManagerDialog`, `UninstallWindow`, `ModManager`, `ModMarketDialog`, `AppDictProxy`, `InputSafetyGuard`, `ImpacketRuntime`, `ImpacketSmbClient`, `ImpacketRegistryClient`, `ImpacketRpcClient`, `ImpacketServiceClient`, `SystemLauncher`
 
-**内部函数（共 14 个）**：
-`set_window_icon`, `enable_dpi_awareness`, `get_version_list`, `get_hash_dict`, `get_download_url`, `format_size`, `handle_update_hash`, `handle_update_version`, `handle_update_version_link`, `handle_update_list`, `cli_pack`, `cli_unpack`, `cli_verify`, `cli_list_mods`, `cli_test_mod`, `main`, `get_text`
+**内部函数（共 21 个）**：
+`set_window_icon`, `enable_dpi_awareness`, `format_size`, `handle_update_hash`, `handle_update_version`, `handle_update_version_link`, `handle_update_list`, `handle_update_rcu`, `handle_apply_rcu`, `handle_rollback_rcu`, `download_package_simple`, `resolve_remote_filename`, `cli_pack`, `cli_unpack`, `cli_verify`, `cli_list_mods`, `cli_test_mod`, `cli_impacket`, `cli_run_as_system`, `main`, `get_text`
 
 **内部常量（共 29 个）**：
 `PROGRAM_DIR`, `START_TIME`, `NEW_SEPARATOR`, `SEP_STR`, `MODE_DIALOG`, `MODE_PASSWORD`, `MODS_INSTALL_DIR`, `MODS_SOURCE_DIR`, `CACHE_DIR`, `DLC_LIST_URL`, `DLC_AUTH_URL`, `CACHE_EXPIRY_SECONDS`, `DLC_LICENSE`, `SEP`, `VERSIONS`, `C_RED`, `C_GREEN`, `C_YELLOW`, `C_BLUE`, `C_MAGENTA`, `C_CYAN`, `C_BOLD`, `C_UNDERLINE`, `C_RESET`, `_lang_data`, `_translation_cache`
@@ -2049,6 +2111,11 @@ title = app.get_text('dialog.title', 'Example Dialog')
 | `Taskmgr.exe --list-mods`| 列出已安装的 MOD/DLC |
 | `Taskmgr.exe --unpack <file.rcm> --output <dir>` | 解包 RCM 文件调试|
 | `Taskmgr.exe --pack <src> --output <out>`| 打包 MOD（测试打包过程） |
+| `Taskmgr.exe --impacket [工具] [参数]`| 列出或运行内置 Impacket 工具（共 70 个，如 `--impacket psexec -h`） |
+| `Taskmgr.exe --as-system <程序> [参数]`| 以 SYSTEM 权限启动指定程序（令牌 → 服务 → RemCom → PsExec 自动降级） |
+| `Taskmgr.exe --update-rcu <save_dir>` | 下载 RCU 更新包到指定目录 |
+| `Taskmgr.exe --apply-rcu <job.json>` | 应用已下载的 RCU 更新任务 |
+| `Taskmgr.exe --rollback-rcu` | 回滚到上一个已安装版本 |
 
 ### 12.4 常见错误及解决方案
 
@@ -2082,6 +2149,8 @@ title = app.get_text('dialog.title', 'Example Dialog')
 | `Taskmgr.exe --verify <file.rcm>`| 验证 RCM 合法性 |
 | `Taskmgr.exe --test <file.rcm>`| 测试 MOD 而不安装 |
 | `Taskmgr.exe --list-mods`| 列出已安装的 MOD/DLC|
+| `Taskmgr.exe --impacket [工具] [参数]`| 列出或运行内置 Impacket 工具 |
+| `Taskmgr.exe --as-system <程序> [参数]`| 以 SYSTEM 权限启动程序 |
 
 ### 13.2 打包流程
 
