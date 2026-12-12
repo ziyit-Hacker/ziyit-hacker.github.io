@@ -3076,9 +3076,10 @@ loadModDoc();</script>
             meta.textContent = "MODID: " + modId + " | 作者: " + (mod.modAuthor || "-") + " | 版本: " + version;
             const dl = document.createElement("button");
             dl.textContent = "下载";
+            dl.setAttribute("data-btn-loading", "off");
             dl.style.cssText = "background:#1e293b;color:#fff;border:none;padding:0.4rem 1.2rem;border-radius:40px;font-size:0.8rem;cursor:pointer;font-weight:500;";
             dl.onclick = function() {
-                downloadModFromServer(mod);
+                downloadModFromServer(mod, dl);
             };
             card.appendChild(head);
             card.appendChild(desc);
@@ -3112,8 +3113,39 @@ function responseFilename(res, fallback) {
     }
     return fallback;
 }
-function downloadModFromServer(mod) {
+function readBlobWithProgress(res, onProgress) {
+    const total = Number(res.headers.get("content-length")) || 0;
+    if (!res.body || typeof res.body.getReader !== "function") {
+        return res.blob().then(function(blob) {
+            onProgress(blob.size, blob.size || total);
+            return blob;
+        });
+    }
+    const reader = res.body.getReader();
+    const parts = [];
+    let received = 0;
+    function pump() {
+        return reader.read().then(function(step) {
+            if (step.done) return new Blob(parts);
+            parts.push(step.value);
+            received += step.value.byteLength;
+            onProgress(received, total);
+            return pump();
+        });
+    }
+    return pump();
+}
+function downloadModFromServer(mod, btn) {
+    const label = btn ? btn.textContent : "下载";
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "准备下载…";
+    }
     if (!ZIYIT_API.getToken()) {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = label;
+        }
         alert("请先登录");
         window.location.href = "../user/";
         return;
@@ -3149,7 +3181,19 @@ function downloadModFromServer(mod) {
                 alert(msg || (res.status === 403 ? "您未拥有该 MOD/DLC" : "下载失败，请稍后再试"));
             });
         }
-        return res.blob().then(function(blob) {
+        // 流式读取并按已收字节更新按钮进度，避免大文件一次性读入造成卡顿
+        return readBlobWithProgress(res, function(got, total) {
+            if (!btn) return;
+            if (total > 0) {
+                btn.textContent = "下载中 " + Math.min(99, Math.round(got / total * 100)) + "%";
+            } else {
+                btn.textContent = "下载中 " + (got / 1048576).toFixed(1) + "MB";
+            }
+        }).then(function(blob) {
+            if (!blob.size) {
+                alert("下载失败：文件为空，请稍后再试");
+                return;
+            }
             const url = URL.createObjectURL(blob);
             triggerFileDownload(url, responseFilename(res, mod.modName + ".rcm"));
             // 延迟释放，避免个别浏览器在点击后立即回收导致下载被取消
@@ -3159,6 +3203,11 @@ function downloadModFromServer(mod) {
         });
     }).catch(function() {
         alert("服务器连接失败，请稍后再试");
+    }).finally(function() {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = label;
+        }
     });
 }
 loadModDownload();
