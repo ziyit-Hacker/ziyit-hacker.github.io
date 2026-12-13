@@ -1,36 +1,58 @@
-## Release Control 26.9 更新说明
+# 注意！本版本为快照版本（27.0-snapshot-26W50A），可能存在不稳定行为，请在更新前备份重要文件。
+# 本版本包含对 MOD 安全沙箱与内部接口的收紧，旧版第三方 MOD/DLC 若调用了内部接口，升级后可能无法正常工作。
+
+## Release Control 27.0-snapshot-26W50A 更新说明
 
 ### 一、新增功能
 
-- **Impacket 协议栈全量内置**：内置 fortra/impacket 完整核心协议栈（SMB/SMB3、MS-RPC 全套 dcerpc 接口、Kerberos、NTLM、LDAP、MSSQL、WMI、DPAPI、注册表等）与 70 个官方工具入口，无需安装 Python 依赖即可使用。
-- **Impacket 双入口**：命令行新增 `--impacket <工具> [参数]`（如 `--impacket psexec -h`、`--impacket smbclient`），内部新增 `ImpacketRuntime`、`ImpacketSmbClient`、`ImpacketRegistryClient`、`ImpacketRpcClient`、`ImpacketServiceClient` 五个封装类，供 SMB 文件读写、远程注册表读写、任意 MS-RPC 调用与服务控制。
-- **SYSTEM 提权链**：新增 `SystemLauncher`，按「令牌复制 → 内部服务式启动 → RemCom（PsExec 同算法）→ PsExec.exe 回退」四级自动降级，每级都用 SYSTEM 账户与进程会话校验，提权不再强依赖外部 `PsExec.exe`。
-- **以 SYSTEM 权限启动 RC**：设置页新增开关（默认关闭，配置键 `Settings/system_start`），开启并重启后自动以 SYSTEM 身份运行；新增命令行 `--as-system <程序> [参数]`。
-- **拖拽自动降权与自动提权**：MOD/DLC 管理器窗口打开时自动把 RC 进程降为中完整性以接收拖放，窗口关闭后自动恢复 SYSTEM 权限；新增 1.5 秒看门狗，窗口被强制关闭时同样能检测并恢复权限（只降当前这一个进程，不额外起低权子进程）。
-- **RCU 安全更新体系 v2**：更新包响应签名与清单签名校验、版本防回退、安装记录追踪、更新暂停/定时恢复、内测预览通道，并新增 `--update-rcu`、`--apply-rcu`、`--rollback-rcu` 三个命令行入口与「更新安全」「暂停更新」对话框。
-- **授权体系升级**：移除个人许可证体系（`PersonalLicenseDialog`/`PersonalLicenseValidator`），改为 RC 长期凭据（`RCS-` 授权串）与产品密钥两种激活方式，支持令牌本地保存、启动自动登录与失效提示。
-- **MOD/DLC 市场与下载重构**：下载窗口重写为可取消、可校验清单、可断点续传的分片下载；新增市场下载窗口、远端文件名解析（Content-Disposition 支持）与 MOD/DLC 访问权限校验接口。
-- **云加密与分片上传**：新增流式加解密、文件密钥签发、分片上传/取消与云端加密接口，大文件不再整体读入内存。
-- **界面与主题**：支持加载私有字体并统一全局字体、跟随系统的暗色/原生标题栏、主题化对话框与消息框替换、设置页滚轮路由（含多标签页与树控件）。
-- **进程名翻译**：新增 `ProcessNameTranslator`，通过 API 翻译进程名，带节流、去重、会话缓存与开关。
-- **窗口置顶与悬浮**：新增置顶开关、置顶看护线程与状态栏悬浮入口，窗口失焦或被覆盖后自动重新置顶。
-- **进程守护重构**：独立守卫进程、控制台附加、退出状态文件与看门狗，异常退出后可自动重启主程序。
-- **日志与网络**：日志目录智能解析（不可写时自动回退）、日志追加容错；新增 API 基址探测与统一 `http_get/http_post/http_put/http_delete/http_head` 封装。
-- **DLC 打包能力**：新增跳过加密清单（`rely` 等规则命中的文件按明文打包）与加密模式选择对话框，并支持批量解析打包目录。
-- **其他**：进程曲线增量采样优化、MOD 管理器授权缓存异步刷新、输入安全防护组件 `InputSafetyGuard`、可执行文件描述读取。
+- **ZEP 2 代码规格检查器内置**：命令行新增 `--zep` / `--zep-check` 子命令，可直接对文件或目录做静态规格检查，精确报告「文件:行:列 + 规则编号 + 级别」。
+  - 支持参数：`--json/-j`、`--json-stdout`、`--codes`、`--ignore`、`--exclude`、`--max-issues`、`--top`、`--suggest`、`--strict`、`--skip-header`、`--no-color`、`--no-progress`、`--quiet`。
+  - 提供检查进度条、彩色分级输出、100 分制评分，以及按出现次数排序的聚合修复建议。
+  - 规则覆盖：文件头与编码声明、行长、命名风格（类名 PascalCase、函数/参数 snake_case、单字符名、通用名）、导入顺序与分组、嵌套深度、圈复杂度、函数长度与参数个数、`try` 块大小、循环内 `+=` 拼接、`global` 语句、`finally` 控制流、`exec/eval`、硬编码敏感信息等。
+  - 配套文档《ZEP 2 – Python 代码规格指南》。
+- **MOD 安全沙箱强化**：
+  - 新增 `ModSafeWidget` / `ModSafeRoot` 安全包装，拦截第三方 MOD 越权销毁控件、关闭主窗口、枚举子控件等操作。
+  - 新增 MOD 源码静态扫描（`_mod_check_source` 系列），在导入前检查导入语句、名称引用、函数调用、`getattr/setattr/del` 与内部符号访问。
+  - 新增内部接口白名单 `INTERNAL_MOD_APIS`，非 ZIYIT 官方 DLC 调用内部接口会被拒绝并记录日志。
+- **MOD 设置分页官方 API**：主程序新增 `_register_mod_settings_page(title, builder)`，MOD/DLC 以官方方式注册自己的设置分页；设置窗口新增「MOD 设置」聚合分页，并新增公共入口 `open_settings_dialog()`。
+- **会话状态自动恢复**：每 8 秒快照窗口位置、最大化状态、搜索词、排序列与方向、选中进程；程序异常退出后（快照未标记为正常退出，且距今 7 天内），下次启动自动恢复上次界面状态并刷新进程列表。
+- **并行分片下载器**：下载逻辑重写为 `download_chunked` / `download_stream`，支持 Range 探测总大小、预分配文件、默认 64 线程并行分片、断点续传与大小校验，并显示 Unicode 进度条、平均速度与耗时。
+- **hosts 锁定区支持**：新增锁定区段的解析、保留与写回（`_parse_locked_sections`、`_read_local_hosts_sections` 等），编辑 hosts 时不再覆盖被系统或安全软件锁定的条目。
+- **授权到期时间显示**：许可证信息窗口新增「到期时间」显示（`get_expire_time_string`、`_rc_key_expire_timestamp` 等）。
+- **RCE 文件完整性校验**：解密 `.rce` 文件前先做完整性校验（`_verify_rce_integrity`），校验失败时提示「文件完整性校验失败，文件可能已被篡改」。
+- **日志保存模式**：设置页新增「缓存保存（性能更好）」与「即时保存（更安全）」两种日志落盘模式。
+- **打包排除缓存文件**：命令行 `--pack` 与 GUI 打包在复制目录与写入压缩包时统一排除 `__pycache__`、`*.pyc`、`*.pyo`。
+- **其他**：新增内部命令行参数 `--rc-elevated-child`、`--rc-restart-child`；设置页新增彩蛋入口；新增设置页快捷键入口。
 
-### 二、漏洞修复
+### 二、优化改进
 
-- **RCVE-26.9-26.9-001**：修复以管理员权限运行时，MOD/DLC 管理界面拖放安装因 Windows UIPI 权限隔离而完全失效的问题（改为窗口级自动降权接收拖放）。
-- **RCVE-26.9-26.9-002**：修复菜单权限门控在界面创建时一次性判定、专业版密钥激活后大量功能入口仍为禁用的问题，菜单状态现随权限等级实时刷新并覆盖全部受控项。
-- **RCVE-26.9-26.9-003**：修复以 RC 长期凭据登录后 DLC 归属判定失败导致 DLC 无法加载、市场下载静默失效的问题，包含占位符被当作有效密钥返回、下载地址缺失时静默返回、`_authorized_dlcs` 从未赋值三处缺陷。
-- 修复旧更新接口（`get_version_list`、`get_hash_dict`、`get_download_url`）下线后残留调用导致的更新流程异常。
-- 修复在 Tcl/Tk 9（Python 3.14）环境下 `tkinterdnd2` 自带的 tkdnd 扩展仅支持 Tcl 8.x，导致程序启动即崩溃（`Unable to load tkdnd library`）的问题：现自动回退到 Win32 原生拖放（`WM_DROPFILES`），MOD/DLC 管理窗口的拖拽安装照常可用。
-- 修复拖拽窗口异常关闭后进程停留在低权限状态的问题（新增提权看门狗）。
+- **MOD 加载链路拆分**：拆分为「准备模块 → 创建模块 → 执行模块 → 加载依赖 → 加载语言 → 读取源码 → 卸载模块」等独立步骤，异常定位更清晰。
+- **MOD 更新批量应用**：新增 `_apply_mod_updates`，多个 MOD 更新合并应用，减少重复加载。
+- **MOD 市场下载**：新增多次重试、失败原因归类描述、压缩包有效性校验与临时文件命名规范，下载失败不再静默。
+- **启动与守护链重构**：拆分为 `_launch_main_gui`、`_dispatch_cli`、`_run_cli_command`、`_install_crash_hooks`、`_relaunch_self_guards` 等，并新增崩溃钩子把未捕获异常写入 `crash.log`。
+- **独立守护进程**：新增 `rc_peer.ps1` 脚本自释放、`_spawn_peer`、`_peer_alive`、`_start_peer_guards` 与重启互斥锁，避免重复启动与守护进程残留。
+- **网络连接查看器**：按行构建、地址字段、协议、匹配文本拆分为独立方法，便于扩展与本地化。
+- **授权接口**：新增 API 基址多候选探测并取首个可用地址，下载地址做统一规范化。
+- **提权文件读写**：改为上下文管理器 `ElevatedFileIO`，确保句柄释放。
+- **ZEP 2 合规整改**：类名改为 PascalCase（`_HttpResponse`→`HttpResponse`、`_LUID`→`Luid`、`_StartupInfo`→`StartupInfo` 等）、`UserExit`→`UserExitError`、参数语义化命名、循环内字符串拼接改为列表收集、超长行换行、`finally` 控制流规范化、移除冗余文档字符串。
+- **多语言**：全部语言文件同步更新（12 个语言包）。
+
+### 三、漏洞修复
+
+- 修复第三方 MOD 可通过 `getattr(app, '_私有成员')` 绕过属性保护、访问主程序内部对象的问题。
+- 修复第三方 MOD 直接调用内部设置分页接口导致设置窗口布局错乱的问题（改为白名单注册）。
+- 修复大文件下载中途失败必须从头重来的问题（分片 + 断点续传）。
+- 修复 MOD 市场下载失败时无任何错误提示的问题。
+- 修复 `.rce` 文件被篡改后仍可正常解密的问题（新增完整性校验）。
+- 修复编辑 hosts 时覆盖系统/安全软件锁定条目的问题。
+- 修复异常退出后窗口位置、搜索与筛选状态全部丢失的问题（会话快照恢复）。
+- 修复打包 MOD/DLC 时把 `__pycache__` 一并打入包内的问题。
+- 修复 `if ask == None` 与 `None` 比较的不规范写法。
+- 修复 `finally` 块中等待删除文件与控制流语句不规范导致的清理异常。
 
 ---
 
-### 三、系统要求
+### 四、系统要求
 
 - 操作系统：Windows 10 / Windows 11
 - 架构：64位（x64）
@@ -41,7 +63,7 @@
 
 - **制作团队**：ZIYIT STUDIO
 - **软件名称**：Release Control
-- **软件版本**：26.9
-- **版本类型**：正式版
+- **软件版本**：27.0-snapshot-26W50A
+- **版本类型**：内测快照版
 - **软件主页**：[https://ziyit-hacker.github.io/download/RC](https://ziyit-hacker.github.io/download/RC)
 - **电子邮箱**：ziyitstudio@qq.com
