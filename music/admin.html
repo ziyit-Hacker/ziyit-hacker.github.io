@@ -8,9 +8,40 @@
     <link rel="icon" href="../assets/ziyit.png" type="image/x-icon">
     <script src="../assets/blacklist.js"></script>
     <script src="../assets/xss_guard.js?v=20261114"></script>
-    <script src="../assets/ziyit_api.js?v=20261128a"></script>
+    <script src="../assets/ziyit_api.js?v=20261213a"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="./admin.css?v=20261128a">
+    <style>
+        /* 病毒库表格（其他管理区块使用卡片列表，这里按需求用表格展示） */
+        #virus-library table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        #virus-library th,
+        #virus-library td {
+            padding: 10px 8px;
+            border-bottom: 1px solid var(--ziyit-border);
+            text-align: left;
+            vertical-align: top;
+        }
+        #virus-library th {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ziyit-text-secondary);
+            white-space: nowrap;
+        }
+        #virus-library td .virus-sha {
+            font-family: Consolas, 'Courier New', monospace;
+            word-break: break-all;
+        }
+        #virus-library td .virus-sub {
+            display: block;
+            margin-top: 2px;
+            font-size: 12px;
+            color: var(--ziyit-text-secondary);
+        }
+    </style>
     <script>(function() {
     var pref = "auto";
     try {
@@ -106,6 +137,7 @@
                             <li class="menu-item" data-section="system-settings" data-level="3">系统设置</li>
                             <li class="menu-item" data-section="admin-management" data-level="1">管理员管理</li>
                             <li class="menu-item" data-section="pentest-management" data-level="1">渗透测试</li>
+                            <li class="menu-item" data-section="virus-library" data-level="1"><span>病毒库</span></li>
                             <li class="menu-item menu-item-muted" data-level="1" onclick="window.history.back()">返回上一页</li>
                         </ul>
                     </li>
@@ -1132,6 +1164,44 @@
                     </div>
                     <div class="user-list" id="pentest-app-list"></div>
                 </section>
+                <section id="virus-library" class="content-section">
+                    <div class="section-header">
+                        <h2>病毒库（样本隔离库）</h2>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <button class="user-btn" id="refresh-virus">刷新列表</button>
+                        </div>
+                    </div>
+                    <p style="padding: 4px 2px 10px; color: var(--ziyit-text-secondary); font-size: 13px; line-height: 1.8;">
+                        仅 .zip / ≤200MB / 隔离存放 / 下载需登录并同意责任声明。上传需要 Lv.1+，删除需要 Lv.3+（后端同样会校验）。<br>
+                        上传时会边写边算 SHA256，失败自动清理临时文件；样本只存放在隔离目录，不会被服务器执行。
+                    </p>
+                    <div style="border: 1px solid var(--ziyit-border); border-radius: 10px; padding: 14px; margin-bottom: 16px;">
+                        <div style="font-weight: 600; margin-bottom: 10px;">上传样本包</div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                            <input type="text" class="user-search" id="virus-name" placeholder="样本名称（必填）" style="max-width: 240px;">
+                            <input type="file" id="virus-file" accept=".zip" style="font-size: 12px; max-width: 240px;">
+                            <button class="user-btn success" id="virus-upload-btn">上传入库</button>
+                        </div>
+                        <textarea class="form-input" id="virus-desc" rows="3" placeholder="说明（可留空）：样本行为、影响范围、来源等" style="margin-top: 10px; resize: vertical;"></textarea>
+                        <div id="virus-upload-status" style="margin-top: 8px; font-size: 12px; color: var(--ziyit-text-secondary);"></div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>名称</th>
+                                    <th>大小 (MB)</th>
+                                    <th>SHA256</th>
+                                    <th>上传者</th>
+                                    <th>时间</th>
+                                    <th>下载次数</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="virus-list"></tbody>
+                        </table>
+                    </div>
+                </section>
                 <section id="backrooms-members" class="content-section">
                     <div class="section-header">
                         <h2>后室成员管理</h2>
@@ -1891,7 +1961,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
-    <script src="./admin.js?v=20261128c"></script>
+    <script src="./admin.js?v=20261213a"></script>
 <script src="../assets/ziyit-theme.js"></script>
     <script src="../assets/button-loading.js?v=1"></script>
 </body>

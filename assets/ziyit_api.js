@@ -918,6 +918,46 @@
             return attempt();
         });
     }
+    function downloadVirus(id, agreementVersion) {
+        var token = getToken();
+        return backendReady().then(function() {
+            var bases = getBases();
+            var qs = "?agree=1&agreement=" + encodeURIComponent(agreementVersion == null ? "" : String(agreementVersion));
+            var path = "/virus-library/" + encodeURIComponent(id) + "/download" + qs;
+            var i = 0;
+            function attempt() {
+                if (i >= bases.length) return Promise.reject(new Error("connection failed"));
+                var base = bases[i++];
+                return fetch(base + path, {
+                    headers: {
+                        Authorization: "Bearer " + token,
+                        "ngrok-skip-browser-warning": "1"
+                    }
+                }).catch(function() {
+                    return attempt();
+                });
+            }
+            return attempt();
+        });
+    }
+    function virusLibrary() {
+        return request("/virus-library");
+    }
+    function adminVirusList() {
+        return request("/admin/virus-library");
+    }
+    function adminUploadVirus(formData, opts) {
+        return request("/admin/virus-library/upload", {
+            method: "POST",
+            body: formData,
+            __timeoutMs: opts && opts.timeoutMs || 6e5
+        });
+    }
+    function adminDeleteVirus(id) {
+        return request("/admin/virus-library/" + encodeURIComponent(id), {
+            method: "DELETE"
+        });
+    }
     function requestDeletion() {
         return post("/users/deletion", {});
     }
@@ -2251,6 +2291,11 @@
         uploadAbort,
         sendVerifyEmail,
         downloadMod,
+        downloadVirus,
+        virusLibrary,
+        adminVirusList,
+        adminUploadVirus,
+        adminDeleteVirus,
         requestDeletion,
         cancelDeletion,
         logout,

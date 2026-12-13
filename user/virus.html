@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病毒库 - ZIYIT</title>
+    <meta name="description" content="ZIYIT 病毒库：登录后可下载隔离存放的恶意样本包，下载前需阅读并同意责任声明。">
+    <meta name="author" content="ZIYIT STUDIO">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="canonical" href="https://ziyit-hacker.github.io/user/virus.html">
+    <link rel="icon" href="../assets/ziyit.png" type="image/x-icon">
+    <script src="../assets/f12check.js"></script>
+    <script src="../assets/xss_guard.js?v=20261114"></script>
+    <script src="../assets/ziyit_api.js?v=20261213a"></script>
+    <style>        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: default !important;
+        }
+        a {
+            text-decoration: none;
+            color: var(--ziyit-primary);
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: var(--ziyit-bg);
+        }
+        .page {
+            max-width: 960px;
+            margin: 20px auto;
+            padding: 24px;
+            background: var(--ziyit-bg-card);
+            border: 1px solid var(--ziyit-border);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .page h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--ziyit-text-primary);
+        }
+        .page-sub {
+            font-size: 13px;
+            color: var(--ziyit-text-secondary);
+            margin: 6px 0 16px;
+            line-height: 1.7;
+        }
+        .back-link {
+            display: block;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .toolbar button {
+            background-color: var(--ziyit-primary);
+            color: #fff;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .toolbar button:hover {
+            background-color: var(--ziyit-primary-dark);
+        }
+        .toolbar button:disabled {
+            background-color: var(--ziyit-text-disabled);
+            cursor: not-allowed;
+        }
+        .virus-card {
+            border: 1px solid var(--ziyit-border);
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 14px;
+            background: var(--ziyit-bg);
+        }
+        .virus-card .top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .virus-card .name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--ziyit-text-primary);
+            word-break: break-all;
+        }
+        .virus-card .line {
+            font-size: 13px;
+            line-height: 2;
+            color: var(--ziyit-text-primary);
+            word-break: break-all;
+        }
+        .virus-card .line .lbl {
+            color: var(--ziyit-text-secondary);
+        }
+        .virus-card .desc {
+            font-size: 13px;
+            color: var(--ziyit-text-secondary);
+            line-height: 1.8;
+            margin: 2px 0 6px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .virus-card code {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 12px;
+            word-break: break-all;
+            color: var(--ziyit-primary);
+        }
+        .dl-btn {
+            padding: 7px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            background-color: var(--ziyit-primary);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .dl-btn:hover {
+            background-color: var(--ziyit-primary-dark);
+        }
+        .dl-btn:disabled {
+            background-color: var(--ziyit-text-disabled);
+            cursor: not-allowed;
+        }
+        .loading,
+        .error-box,
+        .empty-box {
+            padding: 18px;
+            text-align: center;
+            font-size: 14px;
+            color: var(--ziyit-text-secondary);
+            border: 1px dashed var(--ziyit-border);
+            border-radius: 10px;
+        }
+        .error-box {
+            color: var(--ziyit-danger);
+            border-color: var(--ziyit-danger);
+        }
+        .virus-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .virus-modal-box {
+            width: 100%;
+            max-width: 720px;
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--ziyit-bg-card);
+            border: 1px solid var(--ziyit-border);
+            border-radius: 12px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+        }
+        .virus-modal-head {
+            padding: 16px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--ziyit-text-primary);
+            border-bottom: 1px solid var(--ziyit-border);
+        }
+        .virus-modal-text {
+            padding: 16px 20px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.9;
+            color: var(--ziyit-text-primary);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .virus-agree-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 20px 0;
+            font-size: 13px;
+            color: var(--ziyit-text-primary);
+            cursor: pointer;
+        }
+        .virus-agree-line input {
+            cursor: pointer;
+        }
+        .virus-modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 14px 20px 16px;
+        }
+        .virus-modal-actions button {
+            padding: 8px 18px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 6px;
+            border: 1px solid var(--ziyit-border);
+            background: var(--ziyit-bg);
+            color: var(--ziyit-text-primary);
+            cursor: pointer;
+        }
+        .virus-modal-actions button#agreementConfirm {
+            border: none;
+            background: var(--ziyit-primary);
+            color: #fff;
+        }
+        .virus-modal-actions button#agreementConfirm:disabled {
+            background: var(--ziyit-text-disabled);
+            cursor: not-allowed;
+        }
+        .virus-modal-status {
+            padding: 0 20px 14px;
+            font-size: 12px;
+            line-height: 1.7;
+            color: var(--ziyit-text-secondary);
+            min-height: 18px;
+        }</style>
+    <script>(function() {
+    var pref = "auto";
+    try {
+        var m = document.cookie.match(new RegExp("(?:^|;\\s*)ziyit-theme=([^;]*)"));
+        if (m) pref = decodeURIComponent(m[1]) || "auto";
+    } catch (e) {}
+    var dark = pref === "dark" || pref === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme-pref", pref);
+})();</script>
+    <link rel="stylesheet" href="../assets/ziyit-theme.css">
+    <script src="../assets/blacklist.js"></script>
+    <link rel="stylesheet" href="../assets/button-loading.css?v=1">
+</head>
+<body>
+    <div class="site-nav">
+        <div class="site-nav-inner">
+            <button type="button" class="site-nav-toggle" aria-label="展开菜单">☰</button>
+            <ul class="site-nav-menu" id="navMenu">
+                <li class="nav-item has-sub" data-role="all">功能区
+                    <ul>
+                        <li class="nav-item" data-role="all"><a href='../download/'>下载</a></li>
+                        <li class="nav-item" data-role="all"><a href='../move/'>更多</a></li>
+                        <li class="nav-item" data-role="all"><a href="../move/mod">病毒库</a></li>
+                        <li class="nav-item" data-role="all"><a href="../search">搜索</a></li>
+                        <li class="nav-item" data-role="all"><a href="../music/">音乐</a></li>
+                        <li class="nav-item" data-role="all"><a href="../Translator">巨硬翻译</a></li>
+                        <li class="nav-item" data-role="all"><a href="../Human_verification.html">人机验证</a></li>
+                        <li class="nav-item" data-role="all"><a href="../injection.html">防注入检测</a></li>
+                    </ul>
+                </li>
+                <li class="line nav-item" data-role="all"></li>
+                <li class="nav-item has-sub" data-role="admin">ZIYIT<span class="bid">开发者选项</span>
+                    <ul>
+                        <li class="nav-item" data-role="admin"><a href="../developers/">日志</a></li>
+                        <li class="nav-item" data-role="admin"><a href="../backrooms/Deployment">常部署时间</a></li>
+                        <li class="nav-item" data-role="adminstr"><a href="../music/admin">后台管理</a></li>
+                    </ul>
+                </li>
+                <li class="line nav-item" data-role="admin"></li>
+                <li class="nav-item has-sub" data-role="all">图书馆
+                    <ul>
+                        <li class="nav-item" data-role="all"><a href="../ModWiki/">Minecraft Mod Wiki</a></li>
+                        <li class="nav-item" data-role="all"><a href="../backrooms/">Backrooms Wiki</a></li>
+                        <li class="nav-item" data-role="all"><a href="../backrooms/normal-levels/">层级</a></li>
+                        <li class="nav-item" data-role="all"><a href="../backrooms/entities/">实体</a></li>
+                        <li class="nav-item" data-role="all"><a href="../backrooms/objects/">物品</a></li>
+                    </ul>
+                </li>
+                <li class="line nav-item" data-role="admin"></li>
+                <li class="nav-item" data-role="all"><a href="../user" id="userActionLink">用户中心</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/rc-key.html">我的RC密钥</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/rc-serial.html">RC授权管理</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/dlc.html">我的扩展包</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/points.html">我的点数</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/injection.html">我的用量</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/file-keys.html">我的文件密钥</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/pentest.html">渗透测试</a></li>
+                <li class="nav-item" data-role="all"><a href="./virus.html">病毒库下载</a></li>
+                <li class="nav-item" data-role="all"><a href="../user/" id="loginLink">登录</a></li>
+                <li class="nav-item" data-role="all"><a href="javascript:history.back()">返回</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="page">
+        <h1>病毒库</h1>
+        <a href="javascript:history.back()" class="back-link">返回</a>
+        <p class="page-sub">
+            这里提供隔离存放的恶意样本包（<b>仅 .zip</b>）。下载<b>必须登录</b>，并在下载前阅读并同意当次返回的<b>责任声明</b>；
+            同意后服务端才会下发文件，并记录下载次数与审计。<br>
+            <b>请仅在隔离环境（虚拟机 / 沙箱）中分析样本，因使用不当造成的一切后果由下载者自行承担。</b>
+        </p>
+        <div class="toolbar">
+            <button type="button" id="refreshBtn">刷新列表</button>
+            <a href="../move/mod" class="back-link" style="margin: 0;">返回病毒库介绍页</a>
+        </div>
+        <div id="virusArea">
+            <div class="ziyit-loading">
+                <button class="ziyit-loading-btn" disabled><span class="spinner"></span>加载中</button>
+                <div class="ziyit-loader">
+                    <div class="loader-title"><img src="../assets/logo.ico" alt="ZIYIT" class="loader-logo">ZIYIT</div>
+                    <div class="loader-bar"><div class="loader-fill"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="agreementModal" class="virus-modal">
+        <div class="virus-modal-box">
+            <div class="virus-modal-head">下载前请阅读并同意责任声明</div>
+            <div class="virus-modal-text" id="agreementText"></div>
+            <label class="virus-agree-line">
+                <input type="checkbox" id="agreementCheck"> 我已阅读并同意承担全部责任
+            </label>
+            <div class="virus-modal-status" id="agreementStatus"></div>
+            <div class="virus-modal-actions">
+                <button type="button" id="agreementCancel">取消</button>
+                <button type="button" id="agreementConfirm" disabled>确认下载</button>
+            </div>
+        </div>
+    </div>
+    <script>document.addEventListener("DOMContentLoaded", function() {
+    var area = document.getElementById("virusArea");
+    var modal = document.getElementById("agreementModal");
+    var textEl = document.getElementById("agreementText");
+    var checkEl = document.getElementById("agreementCheck");
+    var statusEl = document.getElementById("agreementStatus");
+    var confirmBtn = document.getElementById("agreementConfirm");
+    var cancelBtn = document.getElementById("agreementCancel");
+    var LOADING_HTML = area.innerHTML;
+    var state = {
+        items: [],
+        agreementVersion: "",
+        agreementText: "",
+        current: null,
+        downloading: false
+    };
+    function esc(s) {
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function pick(item, keys, fallback) {
+        for (var i = 0; i < keys.length; i++) {
+            var v = item ? item[keys[i]] : null;
+            if (v !== undefined && v !== null && v !== "") return v;
+        }
+        return fallback;
+    }
+    function fmtTime(t) {
+        if (!t) return "-";
+        var d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
+        if (isNaN(d.getTime())) return esc(t);
+        var p = function(x) {
+            return (x < 10 ? "0" : "") + x;
+        };
+        return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    }
+    function fmtMB(size) {
+        var n = Number(size);
+        if (!isFinite(n) || n < 0) return "-";
+        return (n / 1048576).toFixed(2) + " MB";
+    }
+    function errMsg(err, fallback) {
+        if (err && err.data) {
+            if (typeof err.data === "string" && err.data) return err.data;
+            if (err.data.detail) return typeof err.data.detail === "string" ? err.data.detail : "请求失败";
+            if (err.data.message) return err.data.message;
+        }
+        if (err && err.message) return err.message;
+        return fallback || "请求失败，请稍后再试";
+    }
+    function itemId(item) {
+        return pick(item, [ "id", "virusId", "libraryId" ], "");
+    }
+    function loggedIn() {
+        return !!ZIYIT_API.getToken();
+    }
+    function renderCard(item) {
+        var id = itemId(item);
+        var name = pick(item, [ "name", "title", "virusName" ], "未命名样本");
+        var desc = pick(item, [ "description", "desc", "note" ], "");
+        var sha = String(pick(item, [ "sha256", "fileSha256", "hash" ], "")).toUpperCase();
+        var size = pick(item, [ "size", "fileSize", "bytes" ], 0);
+        var time = fmtTime(pick(item, [ "uploadedAt", "createdAt", "created_at", "time" ], ""));
+        var count = pick(item, [ "downloadCount", "downloads", "downloadTimes" ], 0);
+        var html = '<div class="virus-card" data-virus-id="' + esc(String(id)) + '">' +
+            '<div class="top"><span class="name">' + esc(name) + "</span>" +
+            '<button type="button" class="dl-btn" data-virus-download="' + esc(String(id)) + '">' +
+            (loggedIn() ? "下载" : "登录后下载") + "</button></div>";
+        if (desc) html += '<div class="desc">' + esc(desc) + "</div>";
+        html += '<div class="line"><span class="lbl">大小：</span>' + esc(fmtMB(size)) +
+            '　<span class="lbl">上传时间：</span>' + esc(time) +
+            '　<span class="lbl">下载次数：</span>' + esc(String(count)) + "</div>";
+        if (sha) html += '<div class="line"><span class="lbl">SHA256：</span><code>' + esc(sha) + "</code></div>";
+        return html + "</div>";
+    }
+    function bindCards() {
+        area.querySelectorAll("[data-virus-download]").forEach(function(btn) {
+            btn.addEventListener("click", function() {
+                if (!loggedIn()) {
+                    location.href = "./";
+                    return;
+                }
+                var id = btn.getAttribute("data-virus-download");
+                var item = state.items.filter(function(it) {
+                    return String(itemId(it)) === String(id);
+                })[0];
+                if (!item) return;
+                openAgreement(item);
+            });
+        });
+    }
+    function render(res) {
+        state.items = res && (res.items || res.list || res.data) || (Array.isArray(res) ? res : []);
+        state.agreementVersion = res && (res.agreementVersion || res.agreement_version) || "";
+        state.agreementText = res && (res.agreementText || res.agreement_text) || "";
+        if (!state.items.length) {
+            area.innerHTML = '<div class="empty-box">病毒库暂时没有可下载的样本。</div>';
+            return;
+        }
+        area.innerHTML = state.items.map(renderCard).join("");
+        bindCards();
+    }
+    function load() {
+        area.innerHTML = LOADING_HTML;
+        return ZIYIT_API.virusLibrary().then(render).catch(function(err) {
+            area.innerHTML = '<div class="error-box">加载失败：' + esc(errMsg(err)) + "</div>";
+        });
+    }
+    function resetAgreementStatus() {
+        statusEl.style.color = "var(--ziyit-text-secondary)";
+        statusEl.textContent = "";
+    }
+    function showAgreement(text, version) {
+        if (text) state.agreementText = text;
+        if (version) state.agreementVersion = version;
+        if (!state.agreementText) {
+            textEl.textContent = "服务端暂未返回责任声明内容，请刷新页面后重试；若仍为空，请联系客服。";
+        } else {
+            textEl.textContent = state.agreementText;
+        }
+        checkEl.checked = false;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "确认下载";
+        textEl.scrollTop = 0;
+        resetAgreementStatus();
+        modal.style.display = "flex";
+    }
+    function openAgreement(item) {
+        state.current = item;
+        showAgreement(state.agreementText, state.agreementVersion);
+    }
+    function closeModal() {
+        modal.style.display = "none";
+        state.current = null;
+        state.downloading = false;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "确认下载";
+    }
+    function responseFilename(res, fallback) {
+        var cd = res.headers.get("content-disposition") || "";
+        var m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+        if (m && m[1]) {
+            try {
+                return decodeURIComponent(m[1]);
+            } catch (e) {
+                return m[1];
+            }
+        }
+        return fallback;
+    }
+    function readBlobWithProgress(res, onProgress) {
+        var total = Number(res.headers.get("content-length")) || 0;
+        if (!res.body || typeof res.body.getReader !== "function") {
+            return res.blob().then(function(blob) {
+                onProgress(blob.size, blob.size || total);
+                return blob;
+            });
+        }
+        var reader = res.body.getReader();
+        var parts = [];
+        var received = 0;
+        function pump() {
+            return reader.read().then(function(step) {
+                if (step.done) return new Blob(parts, {
+                    type: "application/zip"
+                });
+                parts.push(step.value);
+                received += step.value.byteLength;
+                onProgress(received, total);
+                return pump();
+            });
+        }
+        return pump();
+    }
+    function saveBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() {
+            URL.revokeObjectURL(url);
+        }, 4000);
+    }
+    function confirmDownload() {
+        var item = state.current;
+        if (!item || state.downloading || !checkEl.checked) return;
+        state.downloading = true;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "准备下载…";
+        statusEl.style.color = "var(--ziyit-text-secondary)";
+        statusEl.textContent = "正在请求文件，请稍候…";
+        ZIYIT_API.downloadVirus(itemId(item), state.agreementVersion).then(function(res) {
+            if (res.status === 401) {
+                location.href = "./";
+                return;
+            }
+            if (res.status === 428) {
+                return res.json().catch(function() {
+                    return null;
+                }).then(function(data) {
+                    var d = data && data.detail;
+                    var text = "";
+                    var ver = "";
+                    if (typeof d === "string") {
+                        text = d;
+                    } else if (d && typeof d === "object") {
+                        text = d.agreementText || d.agreement_text || d.agreement || d.text || "";
+                        ver = d.agreementVersion || d.agreement_version || d.version || "";
+                    }
+                    showAgreement(text || state.agreementText, ver || state.agreementVersion);
+                    statusEl.style.color = "var(--ziyit-warning)";
+                    statusEl.textContent = text ? "责任声明已更新，请重新阅读并勾选后再下载。" : "需要先同意最新责任声明，请刷新页面后重试。";
+                    state.downloading = false;
+                });
+            }
+            if (!res.ok) {
+                return res.text().then(function(t) {
+                    var msg = t;
+                    try {
+                        var j = JSON.parse(t);
+                        msg = j.detail || j.message || t;
+                    } catch (e) {}
+                    if (typeof msg !== "string") msg = "下载失败";
+                    statusEl.style.color = "var(--ziyit-danger)";
+                    statusEl.textContent = "下载失败：" + msg;
+                    state.downloading = false;
+                    confirmBtn.disabled = !checkEl.checked;
+                    confirmBtn.textContent = "确认下载";
+                });
+            }
+            return readBlobWithProgress(res, function(got, total) {
+                if (total > 0) {
+                    confirmBtn.textContent = "下载中 " + Math.min(99, Math.round(got / total * 100)) + "%";
+                } else {
+                    confirmBtn.textContent = "下载中 " + (got / 1048576).toFixed(1) + "MB";
+                }
+            }).then(function(blob) {
+                if (!blob.size) {
+                    statusEl.style.color = "var(--ziyit-danger)";
+                    statusEl.textContent = "下载失败：文件为空，请稍后再试。";
+                    state.downloading = false;
+                    confirmBtn.disabled = !checkEl.checked;
+                    confirmBtn.textContent = "确认下载";
+                    return;
+                }
+                saveBlob(blob, responseFilename(res, "virus_" + itemId(item) + ".zip"));
+                state.downloading = false;
+                closeModal();
+                load();
+            });
+        }).catch(function(err) {
+            statusEl.style.color = "var(--ziyit-danger)";
+            statusEl.textContent = "下载失败：" + errMsg(err, "请稍后再试");
+            state.downloading = false;
+            confirmBtn.disabled = !checkEl.checked;
+            confirmBtn.textContent = "确认下载";
+        });
+    }
+    checkEl.addEventListener("change", function() {
+        confirmBtn.disabled = !checkEl.checked || state.downloading;
+    });
+    confirmBtn.addEventListener("click", confirmDownload);
+    cancelBtn.addEventListener("click", function() {
+        if (state.downloading) return;
+        closeModal();
+    });
+    modal.addEventListener("click", function(e) {
+        if (e.target === modal && !state.downloading) closeModal();
+    });
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    load();
+});</script>
+    <script>function checkLoginStatus() {
+    const navItems = document.querySelectorAll(".nav-item");
+    if (!ZIYIT_API.getToken()) {
+        navItems.forEach(function(item) {
+            item.classList.add("hidden");
+            item.classList.remove("visible");
+        });
+        return;
+    }
+    ZIYIT_API.currentUser().then(function(user) {
+        const isVip = ZIYIT_API.isVip(user);
+        const isAdmin = String(user.userId) === "1";
+        navItems.forEach(function(item) {
+            const role = item.getAttribute("data-role");
+            let show = role === "all";
+            if (isAdmin) {
+                show = show || role === "admin" || role === "adminstr";
+            } else if (isVip) {
+                show = show || role === "admin";
+            }
+            item.classList.toggle("visible", show);
+            item.classList.toggle("hidden", !show);
+        });
+        const loginLink = document.getElementById("loginLink");
+        if (loginLink) loginLink.style.display = "none";
+    }).catch(function() {
+        navItems.forEach(function(item) {
+            item.classList.add("hidden");
+            item.classList.remove("visible");
+        });
+    });
+}
+window.addEventListener("DOMContentLoaded", checkLoginStatus);</script>
+    <script src="../assets/ziyit-theme.js"></script>
+    <script src="../assets/button-loading.js?v=1"></script>
+</body>
+</html>

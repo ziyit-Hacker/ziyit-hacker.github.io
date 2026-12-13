@@ -7399,3 +7399,193 @@ function showGiftRecords() {
     Array.prototype.forEach.call(document.querySelectorAll('input[name="gift-mode"]'),
         function(el) { el.addEventListener("change", syncGiftModeBoxes); });
 })();
+
+// ============================================================
+// 病毒库（样本隔离库）管理
+// ============================================================
+function virusField(item, keys, fallback) {
+    for (var i = 0; i < keys.length; i++) {
+        var v = item ? item[keys[i]] : null;
+        if (v !== undefined && v !== null && v !== "") return v;
+    }
+    return fallback;
+}
+function virusFmtMB(size) {
+    var n = Number(size);
+    if (!isFinite(n) || n < 0) return "-";
+    return (n / 1048576).toFixed(2) + " MB";
+}
+function virusFmtTime(t) {
+    if (!t) return "-";
+    var d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
+    if (isNaN(d.getTime())) return escAdmin(t);
+    var p = function(x) {
+        return (x < 10 ? "0" : "") + x;
+    };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function virusItems(res) {
+    if (Array.isArray(res)) return res;
+    return res && (res.items || res.list || res.data) || [];
+}
+function renderVirusRows(items) {
+    var tbody = document.getElementById("virus-list");
+    if (!tbody) return;
+    if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--ziyit-text-secondary); padding: 20px;">暂无样本，先上传一个 .zip 包吧</td></tr>';
+        return;
+    }
+    var canDelete = canAccess(3);
+    var html = "";
+    items.forEach(function(item) {
+        var id = virusField(item, [ "id", "virusId", "libraryId" ], "");
+        var name = virusField(item, [ "name", "title", "virusName" ], "未命名样本");
+        var desc = virusField(item, [ "description", "desc", "note" ], "");
+        var sha = String(virusField(item, [ "sha256", "fileSha256", "hash" ], "")).toUpperCase();
+        var uploader = virusField(item, [ "uploadedBy", "uploader", "createdBy", "adminUsername", "username" ], "-");
+        var time = virusFmtTime(virusField(item, [ "uploadedAt", "createdAt", "created_at", "time" ], ""));
+        var count = virusField(item, [ "downloadCount", "downloads", "downloadTimes" ], 0);
+        var shaShort = sha ? sha.slice(0, 16) + "…" : "-";
+        html += '<tr data-virus-id="' + escAdmin(String(id)) + '">' +
+            '<td><span class="virus-name">' + escAdmin(name) + "</span>" +
+            (desc ? '<span class="virus-sub">' + escAdmin(desc) + "</span>" : "") + "</td>" +
+            "<td>" + escAdmin(virusFmtMB(virusField(item, [ "size", "fileSize", "bytes" ], 0))) + "</td>" +
+            '<td><span class="virus-sha" title="' + escAdmin(sha) + '">' + escAdmin(shaShort) + "</span>" +
+            (sha ? ' <button class="action-btn" data-virus-copy="' + escAdmin(sha) + '">复制</button>' : "") + "</td>" +
+            "<td>" + escAdmin(String(uploader)) + "</td>" +
+            "<td>" + escAdmin(time) + "</td>" +
+            "<td>" + escAdmin(String(count)) + "</td>" +
+            "<td>" + (canDelete ? '<button class="action-btn delete" data-virus-delete="' + escAdmin(String(id)) +
+                '" data-virus-name="' + escAdmin(name) + '">删除</button>' : '<span class="virus-sub">-</span>') + "</td>" +
+            "</tr>";
+    });
+    tbody.innerHTML = html;
+    tbody.querySelectorAll("[data-virus-copy]").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+            var sha = btn.getAttribute("data-virus-copy") || "";
+            if (!sha || !navigator.clipboard || !navigator.clipboard.writeText) {
+                alert("当前浏览器不支持自动复制，请手动复制");
+                return;
+            }
+            navigator.clipboard.writeText(sha).then(function() {
+                btn.textContent = "已复制";
+                setTimeout(function() {
+                    btn.textContent = "复制";
+                }, 1200);
+            });
+        });
+    });
+    tbody.querySelectorAll("[data-virus-delete]").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+            deleteVirus(btn.getAttribute("data-virus-delete"), btn.getAttribute("data-virus-name") || "");
+        });
+    });
+}
+function loadVirusLibrary() {
+    var tbody = document.getElementById("virus-list");
+    if (!tbody) return Promise.resolve();
+    if (!canAccess(1)) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--ziyit-danger); padding: 20px;">需要 Lv.1 及以上权限</td></tr>';
+        return Promise.resolve();
+    }
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--ziyit-text-secondary); padding: 20px;">加载中…</td></tr>';
+    return ZIYIT_API.adminVirusList().then(function(res) {
+        renderVirusRows(virusItems(res));
+    }).catch(function(err) {
+        var msg = err && err.data && err.data.detail || err && err.message || "加载失败";
+        if (typeof msg !== "string") msg = "加载失败";
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--ziyit-danger); padding: 20px;">' + escAdmin(msg) + "</td></tr>";
+    });
+}
+function uploadVirus() {
+    var fileEl = document.getElementById("virus-file");
+    var file = fileEl && fileEl.files && fileEl.files[0];
+    if (!file) {
+        alert("请选择 .zip 文件");
+        return;
+    }
+    if (!/\.zip$/i.test(file.name)) {
+        alert("只允许上传 .zip 文件");
+        return;
+    }
+    if (!file.size) {
+        alert("文件为空，请重新导出后再试");
+        return;
+    }
+    if (file.size > 200 * 1024 * 1024) {
+        alert("文件超过 200MB 上限");
+        return;
+    }
+    if (!canAccess(1)) {
+        alert("需要 Lv.1 及以上权限");
+        return;
+    }
+    var name = (document.getElementById("virus-name").value || "").trim();
+    if (!name) {
+        alert("请填写样本名称");
+        return;
+    }
+    var btn = document.getElementById("virus-upload-btn");
+    var statusEl = document.getElementById("virus-upload-status");
+    var fd = new FormData();
+    fd.append("name", name);
+    fd.append("description", (document.getElementById("virus-desc").value || "").trim());
+    fd.append("file", file);
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "上传中…";
+    }
+    if (statusEl) {
+        statusEl.style.color = "var(--ziyit-text-secondary)";
+        statusEl.textContent = "正在上传（" + virusFmtMB(file.size) + "），请勿关闭页面…";
+    }
+    ZIYIT_API.adminUploadVirus(fd).then(function() {
+        if (statusEl) {
+            statusEl.style.color = "var(--ziyit-success)";
+            statusEl.textContent = "已隔离入库：" + name;
+        }
+        if (typeof showToast === "function") showToast("样本已隔离入库");
+        document.getElementById("virus-name").value = "";
+        document.getElementById("virus-desc").value = "";
+        fileEl.value = "";
+        loadVirusLibrary();
+    }).catch(function(err) {
+        var msg = err && err.data && err.data.detail || err && err.message || "上传失败";
+        if (typeof msg !== "string") msg = "上传失败";
+        if (statusEl) {
+            statusEl.style.color = "var(--ziyit-danger)";
+            statusEl.textContent = "上传失败：" + msg;
+        }
+        alert("上传失败：" + msg);
+    }).then(function() {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = "上传入库";
+        }
+    });
+}
+function deleteVirus(id, name) {
+    if (!canAccess(3)) {
+        alert("仅 Lv.3+ 管理员可删除");
+        return;
+    }
+    if (!id) return;
+    if (!confirm("确定删除样本「" + (name || id) + "」？索引与隔离文件会一起删除，不可恢复。")) return;
+    ZIYIT_API.adminDeleteVirus(id).then(function() {
+        if (typeof showToast === "function") showToast("已删除样本「" + (name || id) + "」");
+        loadVirusLibrary();
+    }).catch(function(err) {
+        var msg = err && err.data && err.data.detail || err && err.message || "删除失败";
+        alert("删除失败：" + (typeof msg === "string" ? msg : "请稍后再试"));
+    });
+}
+document.addEventListener("DOMContentLoaded", function() {
+    var menu = document.querySelector('.sidebar-menu .menu-item[data-section="virus-library"]');
+    if (menu) menu.addEventListener("click", function() {
+        loadVirusLibrary();
+    });
+    var refresh = document.getElementById("refresh-virus");
+    if (refresh) refresh.addEventListener("click", loadVirusLibrary);
+    var uploadBtn = document.getElementById("virus-upload-btn");
+    if (uploadBtn) uploadBtn.addEventListener("click", uploadVirus);
+});
