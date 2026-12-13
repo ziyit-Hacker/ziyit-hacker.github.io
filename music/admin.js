@@ -7497,9 +7497,27 @@ function loadVirusLibrary() {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--ziyit-danger); padding: 20px;">' + escAdmin(msg) + "</td></tr>";
     });
 }
+var virusDroppedFile = null;
+// 拖拽或手动选择后统一记录待上传文件，并尽量回填到 file input 方便撤销
+function virusSetPickedFile(file) {
+    virusDroppedFile = file || null;
+    var fileEl = document.getElementById("virus-file");
+    var statusEl = document.getElementById("virus-upload-status");
+    if (fileEl) {
+        try {
+            var dt = new DataTransfer();
+            if (file) dt.items.add(file);
+            fileEl.files = dt.files;
+        } catch (e) {}
+    }
+    if (statusEl && file) {
+        statusEl.style.color = "var(--ziyit-text-secondary)";
+        statusEl.textContent = "已选择：" + file.name + "（" + virusFmtMB(file.size) + "），点「上传入库」开始上传";
+    }
+}
 function uploadVirus() {
     var fileEl = document.getElementById("virus-file");
-    var file = fileEl && fileEl.files && fileEl.files[0];
+    var file = virusDroppedFile || (fileEl && fileEl.files && fileEl.files[0]);
     if (!file) {
         alert("请选择 .zip 文件");
         return;
@@ -7547,6 +7565,7 @@ function uploadVirus() {
         if (typeof showToast === "function") showToast("样本已隔离入库");
         document.getElementById("virus-name").value = "";
         document.getElementById("virus-desc").value = "";
+        virusDroppedFile = null;
         fileEl.value = "";
         loadVirusLibrary();
     }).catch(function(err) {
@@ -7588,4 +7607,45 @@ document.addEventListener("DOMContentLoaded", function() {
     if (refresh) refresh.addEventListener("click", loadVirusLibrary);
     var uploadBtn = document.getElementById("virus-upload-btn");
     if (uploadBtn) uploadBtn.addEventListener("click", uploadVirus);
+    // 支持把 .zip 直接拖到上传区域：拖入后自动填入待上传文件
+    var zone = document.getElementById("virus-drop-zone");
+    var fileInput = document.getElementById("virus-file");
+    if (fileInput) {
+        fileInput.addEventListener("change", function() {
+            virusDroppedFile = null;
+            var picked = fileInput.files && fileInput.files[0];
+            if (picked) virusSetPickedFile(picked);
+        });
+    }
+    if (zone) {
+        [ "dragenter", "dragover" ].forEach(function(type) {
+            zone.addEventListener(type, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                zone.classList.add("virus-drop-active");
+            });
+        });
+        zone.addEventListener("dragleave", function(e) {
+            if (e.relatedTarget && zone.contains(e.relatedTarget)) return;
+            zone.classList.remove("virus-drop-active");
+        });
+        zone.addEventListener("drop", function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.remove("virus-drop-active");
+            var files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files.length) return;
+            if (files.length > 1) {
+                alert("一次只能上传一个 .zip 文件");
+                return;
+            }
+            var dropped = files[0];
+            if (!/\.zip$/i.test(dropped.name)) {
+                alert("只允许拖入 .zip 文件");
+                return;
+            }
+            virusSetPickedFile(dropped);
+        });
+    }
 });

@@ -41,6 +41,17 @@
             font-size: 12px;
             color: var(--ziyit-text-secondary);
         }
+        #virus-drop-zone {
+            border: 1px dashed var(--ziyit-border);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 16px;
+            transition: border-color 0.15s, background-color 0.15s;
+        }
+        #virus-drop-zone.virus-drop-active {
+            border-color: var(--ziyit-primary);
+            background: var(--ziyit-primary-light);
+        }
     </style>
     <script>(function() {
     var pref = "auto";
@@ -1175,12 +1186,13 @@
                         仅 .zip / ≤200MB / 隔离存放 / 下载需登录并同意责任声明。上传需要 Lv.1+，删除需要 Lv.3+（后端同样会校验）。<br>
                         上传时会边写边算 SHA256，失败自动清理临时文件；样本只存放在隔离目录，不会被服务器执行。
                     </p>
-                    <div style="border: 1px solid var(--ziyit-border); border-radius: 10px; padding: 14px; margin-bottom: 16px;">
+                    <div id="virus-drop-zone">
                         <div style="font-weight: 600; margin-bottom: 10px;">上传样本包</div>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                             <input type="text" class="user-search" id="virus-name" placeholder="样本名称（必填）" style="max-width: 240px;">
                             <input type="file" id="virus-file" accept=".zip" style="font-size: 12px; max-width: 240px;">
                             <button class="user-btn success" id="virus-upload-btn">上传入库</button>
+                            <span style="font-size: 12px; color: var(--ziyit-text-secondary);">也可把 .zip 直接拖到本区域</span>
                         </div>
                         <textarea class="form-input" id="virus-desc" rows="3" placeholder="说明（可留空）：样本行为、影响范围、来源等" style="margin-top: 10px; resize: vertical;"></textarea>
                         <div id="virus-upload-status" style="margin-top: 8px; font-size: 12px; color: var(--ziyit-text-secondary);"></div>
