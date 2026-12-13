@@ -7515,7 +7515,40 @@ function virusSetPickedFile(file) {
         statusEl.textContent = "已选择：" + file.name + "（" + virusFmtMB(file.size) + "），点「上传入库」开始上传";
     }
 }
-function uploadVirus() {
+var virusUploadRunning = null;
+function virusProgressUI(show) {
+    var wrap = document.getElementById("virus-upload-progress");
+    if (wrap) wrap.style.display = show ? "block" : "none";
+}
+function virusSetProgress(stage, percent, text) {
+    var stageEl = document.getElementById("virus-upload-stage");
+    var fill = document.getElementById("virus-progress-fill");
+    var textEl = document.getElementById("virus-progress-text");
+    var p = Math.max(0, Math.min(100, Number(percent) || 0));
+    if (stageEl && stage) stageEl.textContent = stage;
+    if (fill) fill.style.width = p.toFixed(1) + "%";
+    if (textEl) textEl.textContent = text || Math.round(p) + "%";
+}
+function virusFmtSpeed(bytesPerSec) {
+    if (!isFinite(bytesPerSec) || bytesPerSec <= 0) return "0B/s";
+    if (bytesPerSec >= 1048576) return (bytesPerSec / 1048576).toFixed(1) + "MB/s";
+    if (bytesPerSec >= 1024) return Math.round(bytesPerSec / 1024) + "KB/s";
+    return Math.round(bytesPerSec) + "B/s";
+}
+function virusFmtEta(seconds) {
+    if (!isFinite(seconds) || seconds <= 0) return "0s";
+    if (seconds < 60) return Math.ceil(seconds) + "s";
+    return Math.ceil(seconds / 60) + "min";
+}
+function cancelVirusUpload() {
+    var state = virusUploadRunning;
+    if (!state) return;
+    state.cancelled = true;
+    if (state.uploadId) {
+        ZIYIT_API.uploadAbort(state.uploadId).catch(function() {});
+    }
+}
+async function uploadVirus() {
     var fileEl = document.getElementById("virus-file");
     var file = virusDroppedFile || (fileEl && fileEl.files && fileEl.files[0]);
     if (!file) {
@@ -7543,45 +7576,120 @@ function uploadVirus() {
         alert("请填写样本名称");
         return;
     }
+    if (virusUploadRunning) {
+        alert("已有样本正在上传，请等待完成或先取消");
+        return;
+    }
+    var desc = (document.getElementById("virus-desc").value || "").trim();
     var btn = document.getElementById("virus-upload-btn");
     var statusEl = document.getElementById("virus-upload-status");
-    var fd = new FormData();
-    fd.append("name", name);
-    fd.append("description", (document.getElementById("virus-desc").value || "").trim());
-    fd.append("file", file);
+    var state = { cancelled: false, uploadId: "" };
+    virusUploadRunning = state;
     if (btn) {
         btn.disabled = true;
         btn.textContent = "上传中…";
     }
+    virusProgressUI(true);
+    virusSetProgress("计算 SHA256", 0, "0%");
     if (statusEl) {
         statusEl.style.color = "var(--ziyit-text-secondary)";
-        statusEl.textContent = "正在上传（" + virusFmtMB(file.size) + "），请勿关闭页面…";
+        statusEl.textContent = "正在计算文件 SHA256…";
     }
-    ZIYIT_API.adminUploadVirus(fd).then(function() {
+    try {
+        var sha = await ZIYIT_API.sha256Hex(await file.arrayBuffer());
+        if (state.cancelled) throw new Error("已取消");
+        virusSetProgress("建会话", 2, "0%");
+        if (statusEl) statusEl.textContent = "正在创建分片上传会话…";
+        var init = await ZIYIT_API.initVirusUpload(file, { sha256: sha });
+        var uploadId = init && init.uploadId;
+        if (!uploadId) throw new Error("建会话失败：未返回 uploadId");
+        state.uploadId = uploadId;
+        var chunkSize = init.chunkSize || 1048576;
+        var totalChunks = init.totalChunks || Math.ceil(file.size / chunkSize) || 1;
+        var sent = 0;
+        var t0 = performance.now();
+        for (var i = 0; i < totalChunks; i++) {
+            if (state.cancelled) throw new Error("已取消");
+            var blob = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
+            var uploaded = false;
+            var attempt = 0;
+            // 失败只补传当前片，复用同一个 uploadId
+            while (!uploaded) {
+                try {
+                    await ZIYIT_API.putVirusChunk(uploadId, i, blob, file.name + ".part");
+                    uploaded = true;
+                } catch (chunkErr) {
+                    attempt++;
+                    if (attempt > 3 || state.cancelled) throw chunkErr;
+                    var retryMsg = chunkErr && chunkErr.data && chunkErr.data.detail || chunkErr && chunkErr.message || "网络异常";
+                    if (typeof retryMsg !== "string") retryMsg = "网络异常";
+                    virusSetProgress("上传分片", sent / file.size * 85, "第 " + (i + 1) + "/" + totalChunks + " 片重试 " + attempt + "/3");
+                    if (statusEl) {
+                        statusEl.style.color = "var(--ziyit-danger)";
+                        statusEl.textContent = "第 " + (i + 1) + " 片上传失败（" + retryMsg + "），正在重试 " + attempt + "/3…";
+                    }
+                    await new Promise(function(resolve) {
+                        setTimeout(resolve, 800 * attempt);
+                    });
+                }
+            }
+            sent += blob.size;
+            var elapsed = (performance.now() - t0) / 1000;
+            var speed = elapsed > 0 ? sent / elapsed : 0;
+            var eta = speed > 0 ? (file.size - sent) / speed : 0;
+            var pct = Math.round(sent / file.size * 100);
+            virusSetProgress("上传分片", sent / file.size * 85, "第 " + (i + 1) + "/" + totalChunks + " 片 · " + pct + "% · " + virusFmtSpeed(speed) + " · 剩余约 " + virusFmtEta(eta));
+            if (statusEl) {
+                statusEl.style.color = "var(--ziyit-text-secondary)";
+                statusEl.textContent = "正在上传 " + virusFmtMB(file.size) + "：" + pct + "%";
+            }
+        }
+        if (state.cancelled) throw new Error("已取消");
+        virusSetProgress("合并校验", 90, "合并校验中…");
+        if (statusEl) statusEl.textContent = "正在合并分片并校验 SHA256…";
+        var done = await ZIYIT_API.completeVirusUpload(uploadId);
+        var finalSha = String(done && (done.sha256 || done.hash) || init.sha256 || "").toUpperCase();
+        virusSetProgress("入库", 95, "入库中…");
+        if (statusEl) statusEl.textContent = "校验通过，正在写入病毒库…";
+        await ZIYIT_API.commitVirus(uploadId, name, desc);
+        virusSetProgress("完成", 100, "100%");
         if (statusEl) {
             statusEl.style.color = "var(--ziyit-success)";
-            statusEl.textContent = "已隔离入库：" + name;
+            statusEl.textContent = "已隔离入库：" + name + (finalSha ? "（SHA256 " + finalSha.slice(0, 16) + "…）" : "");
         }
         if (typeof showToast === "function") showToast("样本已隔离入库");
         document.getElementById("virus-name").value = "";
         document.getElementById("virus-desc").value = "";
         virusDroppedFile = null;
-        fileEl.value = "";
+        if (fileEl) fileEl.value = "";
         loadVirusLibrary();
-    }).catch(function(err) {
-        var msg = err && err.data && err.data.detail || err && err.message || "上传失败";
-        if (typeof msg !== "string") msg = "上传失败";
-        if (statusEl) {
-            statusEl.style.color = "var(--ziyit-danger)";
-            statusEl.textContent = "上传失败：" + msg;
+        setTimeout(function() {
+            virusProgressUI(false);
+        }, 1500);
+    } catch (err) {
+        if (state.cancelled) {
+            if (statusEl) {
+                statusEl.style.color = "var(--ziyit-text-secondary)";
+                statusEl.textContent = "已取消上传";
+            }
+            virusSetProgress("已取消", 0, "已取消");
+        } else {
+            var msg = err && err.data && err.data.detail || err && err.message || "上传失败";
+            if (typeof msg !== "string") msg = "上传失败";
+            if (statusEl) {
+                statusEl.style.color = "var(--ziyit-danger)";
+                statusEl.textContent = "上传失败：" + msg;
+            }
+            virusSetProgress("上传失败", 0, "失败");
+            alert("上传失败：" + msg);
         }
-        alert("上传失败：" + msg);
-    }).then(function() {
+    } finally {
+        virusUploadRunning = null;
         if (btn) {
             btn.disabled = false;
             btn.textContent = "上传入库";
         }
-    });
+    }
 }
 function deleteVirus(id, name) {
     if (!canAccess(3)) {
@@ -7607,6 +7715,8 @@ document.addEventListener("DOMContentLoaded", function() {
     if (refresh) refresh.addEventListener("click", loadVirusLibrary);
     var uploadBtn = document.getElementById("virus-upload-btn");
     if (uploadBtn) uploadBtn.addEventListener("click", uploadVirus);
+    var cancelBtn = document.getElementById("virus-upload-cancel");
+    if (cancelBtn) cancelBtn.addEventListener("click", cancelVirusUpload);
     // 支持把 .zip 直接拖到上传区域：拖入后自动填入待上传文件
     var zone = document.getElementById("virus-drop-zone");
     var fileInput = document.getElementById("virus-file");

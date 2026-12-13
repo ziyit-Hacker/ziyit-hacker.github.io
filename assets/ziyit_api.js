@@ -946,11 +946,55 @@
     function adminVirusList() {
         return request("/admin/virus-library");
     }
-    function adminUploadVirus(formData, opts) {
+    // 病毒库分片上传：init → 逐片 PUT → complete → 入库（入库用管理员凭证）
+    function initVirusUpload(file, opts) {
+        opts = opts || {};
+        var shaPromise = opts.sha256 ? Promise.resolve(String(opts.sha256).toUpperCase()) : file.arrayBuffer().then(sha256Hex);
+        return shaPromise.then(function(sha) {
+            var fd = new FormData();
+            fd.append("target", "virus");
+            fd.append("size", String(file.size));
+            fd.append("fileName", file.name || "");
+            fd.append("sha256", sha);
+            return request("/uploads/init", {
+                method: "POST",
+                body: fd,
+                __timeoutMs: 6e5
+            }).then(function(init) {
+                var chunkSize = Number(init && init.chunkSize) || UPLOAD_CHUNK_BYTES;
+                return {
+                    uploadId: init && init.uploadId,
+                    chunkSize: chunkSize,
+                    totalChunks: Number(init && init.totalChunks) || Math.ceil(file.size / chunkSize),
+                    sha256: sha
+                };
+            });
+        });
+    }
+    function putVirusChunk(uploadId, index, blob, fileName) {
+        var fd = new FormData();
+        fd.append("file", blob, fileName || ("chunk-" + index));
+        return request("/uploads/" + encodeURIComponent(uploadId) + "/" + index, {
+            method: "PUT",
+            body: fd,
+            __timeoutMs: 12e4
+        });
+    }
+    function completeVirusUpload(uploadId) {
+        return request("/uploads/" + encodeURIComponent(uploadId) + "/complete", {
+            method: "POST",
+            __timeoutMs: 3e5
+        });
+    }
+    function commitVirus(uploadId, name, desc) {
+        var fd = new FormData();
+        fd.append("uploadId", uploadId);
+        fd.append("name", name == null ? "" : String(name));
+        fd.append("description", desc == null ? "" : String(desc));
         return request("/admin/virus-library/upload", {
             method: "POST",
-            body: formData,
-            __timeoutMs: opts && opts.timeoutMs || 6e5
+            body: fd,
+            __timeoutMs: 3e5
         });
     }
     function adminDeleteVirus(id) {
@@ -2294,7 +2338,10 @@
         downloadVirus,
         virusLibrary,
         adminVirusList,
-        adminUploadVirus,
+        initVirusUpload,
+        putVirusChunk,
+        completeVirusUpload,
+        commitVirus,
         adminDeleteVirus,
         requestDeletion,
         cancelDeletion,
