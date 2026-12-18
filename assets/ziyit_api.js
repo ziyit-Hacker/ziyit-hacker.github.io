@@ -2218,6 +2218,20 @@
             version: version || ""
         });
     }
+    // 扣除点数价格（AI 上下文存储按字节计费，Lv.3+ 可改）
+    function adminContextBillingGet() {
+        return request("/admin/context/billing");
+    }
+    function adminContextBillingSave(bytesPerPoint) {
+        return put("/admin/context/billing", {
+            bytesPerPoint: bytesPerPoint
+        });
+    }
+    function adminContextBillingReset() {
+        return request("/admin/context/billing/reset", {
+            method: "POST"
+        });
+    }
     function guideInjectionUsage(opts) {
         var o = opts || {};
         var qs = [];
@@ -2318,6 +2332,9 @@
         adminInjectionSavePricing,
         adminInjectionModel,
         adminInjectionSetModel,
+        adminContextBillingGet,
+        adminContextBillingSave,
+        adminContextBillingReset,
         guideInjectionUsage,
         knowledgeEntries,
         knowledgeEntry,

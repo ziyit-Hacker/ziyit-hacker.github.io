@@ -8,7 +8,7 @@
     <link rel="icon" href="../assets/ziyit.png" type="image/x-icon">
     <script src="../assets/blacklist.js"></script>
     <script src="../assets/xss_guard.js?v=20261114"></script>
-    <script src="../assets/ziyit_api.js?v=20261213b"></script>
+    <script src="../assets/ziyit_api.js?v=20261218a"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="./admin.css?v=20261128a">
     <style>
@@ -143,6 +143,7 @@
                             <li class="menu-item" data-section="api-key-management" data-level="3">API Key 管理</li>
                             <li class="menu-item" data-section="pricing-management" data-level="3">定价管理</li>
                             <li class="menu-item" data-section="ai-pricing-management" data-level="3">AI 工具权重</li>
+                            <li class="menu-item" data-section="context-billing" data-level="3">扣除点数价格</li>
                             <li class="menu-item" data-section="injection-management" data-level="3">防注入检测</li>
                         </ul>
                     </li>
@@ -451,6 +452,24 @@
                     </div>
                     <p class="user-del-date" id="ai-pricing-meta" style="display:block;margin-bottom:16px;"></p>
                     <div id="ai-pricing-panel">
+                        <div class="skeleton-list">
+                            <div class="skeleton-row">
+                                <div class="sk-details"><div class="sk-block sk-line"></div><div class="sk-block sk-line"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section id="context-billing" class="content-section">
+                    <div class="section-header">
+                        <h2>扣除点数价格</h2>
+                        <div style="display:flex;gap:10px;">
+                            <button class="user-btn" id="refresh-context-billing">刷新</button>
+                            <button class="user-btn danger" id="reset-context-billing">重置默认</button>
+                            <button class="user-btn success" id="save-context-billing">保存</button>
+                        </div>
+                    </div>
+                    <p class="user-del-date" id="context-billing-meta" style="display:block;margin-bottom:16px;"></p>
+                    <div id="context-billing-panel">
                         <div class="skeleton-list">
                             <div class="skeleton-row">
                                 <div class="sk-details"><div class="sk-block sk-line"></div><div class="sk-block sk-line"></div></div>
@@ -1996,7 +2015,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
-    <script src="./admin.js?v=20261213b"></script>
+    <script src="./admin.js?v=20261218a"></script>
 <script src="../assets/ziyit-theme.js"></script>
     <script src="../assets/button-loading.js?v=1"></script>
 </body>

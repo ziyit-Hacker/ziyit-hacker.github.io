@@ -113,6 +113,17 @@ document.addEventListener("DOMContentLoaded", function() {
         updateSystemInfo("切换到防注入检测");
         loadInjection();
     });
+    document.querySelector('[data-section="context-billing"]').addEventListener("click", function() {
+        switchSection("context-billing");
+        updateSystemInfo("切换到扣除点数价格");
+        loadContextBilling();
+    });
+    document.getElementById("refresh-context-billing").addEventListener("click", function() {
+        loadContextBilling();
+        updateSystemInfo("扣除点数价格已刷新");
+    });
+    document.getElementById("save-context-billing").addEventListener("click", saveContextBilling);
+    document.getElementById("reset-context-billing").addEventListener("click", resetContextBilling);
     document.getElementById("refresh-injection").addEventListener("click", function() {
         loadInjection();
         updateSystemInfo("防注入数据已刷新");
@@ -2186,6 +2197,167 @@ function applyAiReset() {
     });
     closeAiResetModal();
     updateSystemInfo(count ? "已恢复 " + count + " 个工具的默认值（尚未保存）" : "没有可恢复的工具");
+}
+// ===== 扣除点数价格（AI 上下文存储按字节计费，Lv.3+ 可改） =====
+let contextBillingCfg = null;
+const CONTEXT_BILLING_MIN = 1;
+const CONTEXT_BILLING_MAX = 1048576;
+const CONTEXT_BILLING_FALLBACK_FREE = 50;
+function contextBillingWho(updatedBy) {
+    if (updatedBy == null || updatedBy === "") return "—";
+    const id = String(updatedBy);
+    if (Array.isArray(adminList) && adminList.length) {
+        const hit = adminList.filter(function(a) {
+            return String(adminFields(a).userId) === id;
+        })[0];
+        if (hit) return adminFields(hit).username + "（ID " + id + "）";
+    }
+    return /^\d+$/.test(id) ? "用户 #" + id : id;
+}
+function contextBillingShowError(msg) {
+    const errEl = document.getElementById("context-billing-error");
+    if (!errEl) return;
+    if (!msg) {
+        errEl.textContent = "";
+        errEl.style.display = "none";
+        return;
+    }
+    errEl.style.display = "block";
+    errEl.textContent = msg;
+}
+function loadContextBilling() {
+    if (!canAccess(3)) {
+        alert("仅 Lv.3+ 管理员可访问扣除点数价格");
+        return;
+    }
+    const panel = document.getElementById("context-billing-panel");
+    panel.innerHTML = loadingHTML();
+    const meta = document.getElementById("context-billing-meta");
+    if (meta) meta.textContent = "";
+    return ZIYIT_API.adminContextBillingGet().then(function(cfg) {
+        renderContextBilling(cfg);
+    }).catch(function(err) {
+        panel.innerHTML = '<p style="padding:20px;color:var(--ziyit-danger);">加载失败: ' + escAdmin(injectionErrText(err)) + "</p>";
+    });
+}
+function contextBillingNum(v, fallback) {
+    const n = Number(v);
+    return isFinite(n) && n > 0 ? n : fallback;
+}
+function renderContextBilling(cfg) {
+    cfg = cfg || {};
+    contextBillingCfg = cfg;
+    const bytesPerPoint = cfg.bytesPerPoint != null ? cfg.bytesPerPoint : "";
+    const freeMessages = cfg.freeMessages != null ? cfg.freeMessages : CONTEXT_BILLING_FALLBACK_FREE;
+    const defaults = cfg.defaults || {};
+    const defaultPer = defaults.bytesPerPoint != null ? defaults.bytesPerPoint : 1024;
+    const defaultFree = defaults.freeMessages != null ? defaults.freeMessages : freeMessages;
+    const limits = cfg.limits && cfg.limits.bytesPerPoint || {};
+    const min = contextBillingNum(limits.min, CONTEXT_BILLING_MIN);
+    const max = contextBillingNum(limits.max, CONTEXT_BILLING_MAX);
+    const panel = document.getElementById("context-billing-panel");
+    panel.innerHTML =
+        '<div class="form-group">' +
+            '<label class="form-label">当前单价（每 N 字节扣 1 点）</label>' +
+            '<div id="context-billing-current" style="font-size:15px;font-weight:600;color:var(--ziyit-text-primary);">每 ' + escAdmin(bytesPerPoint) + ' 字节扣 1 点</div>' +
+            '<p style="margin:6px 0 0;font-size:12px;color:var(--ziyit-text-secondary);line-height:1.8;">' +
+                '单会话消息超过免费条数后，超出部分每条按该条内容的 UTF-8 字节数计费（每 ' + escAdmin(bytesPerPoint) + ' 字节扣 1 点，向上取整），在消息落库前预扣。' +
+            '</p>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px;">' +
+            '<div style="border:1px solid var(--ziyit-border);border-radius:8px;padding:12px;">' +
+                '<div class="form-label">免费条数（只读）</div>' +
+                '<div style="font-weight:600;color:var(--ziyit-text-primary);">' + escAdmin(freeMessages) + ' 条（固定不可改）</div>' +
+            '</div>' +
+            '<div style="border:1px solid var(--ziyit-border);border-radius:8px;padding:12px;">' +
+                '<div class="form-label">默认值</div>' +
+                '<div style="font-weight:600;color:var(--ziyit-text-primary);">每 ' + escAdmin(defaultPer) + ' 字节扣 1 点（免费 ' + escAdmin(defaultFree) + ' 条）</div>' +
+            '</div>' +
+            '<div style="border:1px solid var(--ziyit-border);border-radius:8px;padding:12px;">' +
+                '<div class="form-label">合法范围</div>' +
+                '<div style="font-weight:600;color:var(--ziyit-text-primary);">' + escAdmin(min) + ' – ' + escAdmin(max) + ' 字节（正整数）</div>' +
+            '</div>' +
+        '</div>' +
+        '<div style="max-width:320px;margin-bottom:12px;">' +
+            '<label class="form-label" for="context-billing-bytes">每多少字节扣 1 点</label>' +
+            '<input type="number" class="form-input" id="context-billing-bytes" min="' + escAdmin(min) + '" max="' + escAdmin(max) + '" step="1" value="' + escAdmin(bytesPerPoint) + '">' +
+            '<p style="margin:6px 0 0;font-size:12px;color:var(--ziyit-text-secondary);">必须是 ' + escAdmin(min) + '–' + escAdmin(max) + ' 的整数；保存后立即生效，无需重启。</p>' +
+        '</div>' +
+        '<div id="context-billing-error" style="display:none;margin-bottom:12px;padding:10px 12px;border:1px solid var(--ziyit-danger);border-radius:8px;color:var(--ziyit-danger);font-size:13px;line-height:1.7;word-break:break-word;"></div>' +
+        '<div style="display:flex;gap:10px;">' +
+            '<button class="user-btn success" id="context-billing-save-inline">保存</button>' +
+            '<button class="user-btn danger" id="context-billing-reset-inline">重置默认</button>' +
+        '</div>';
+    const saveBtn = document.getElementById("context-billing-save-inline");
+    if (saveBtn) saveBtn.addEventListener("click", saveContextBilling);
+    const resetBtn = document.getElementById("context-billing-reset-inline");
+    if (resetBtn) resetBtn.addEventListener("click", resetContextBilling);
+    const meta = document.getElementById("context-billing-meta");
+    if (meta) {
+        const whenD = parseDate(cfg.updatedAt);
+        const when = whenD && !isNaN(whenD.getTime()) ? formatCstDateTime(whenD) : "从未修改";
+        meta.textContent = "当前生效：每 " + bytesPerPoint + " 字节扣 1 点 ｜ 最近修改：" + when + " ｜ 修改人：" + contextBillingWho(cfg.updatedBy);
+    }
+}
+function saveContextBilling() {
+    if (!canAccess(3)) {
+        alert("仅 Lv.3+ 管理员可修改扣除点数价格");
+        return;
+    }
+    const input = document.getElementById("context-billing-bytes");
+    const raw = input ? String(input.value || "").trim() : "";
+    if (!/^\d+$/.test(raw)) {
+        contextBillingShowError("bytesPerPoint 必须是整数（每多少字节扣 1 点）。");
+        return;
+    }
+    const n = Number(raw);
+    if (!isFinite(n) || n < CONTEXT_BILLING_MIN || n > CONTEXT_BILLING_MAX) {
+        contextBillingShowError("bytesPerPoint 需在 " + CONTEXT_BILLING_MIN + "–" + CONTEXT_BILLING_MAX + " 之间。");
+        return;
+    }
+    const btns = [ document.getElementById("save-context-billing"), document.getElementById("context-billing-save-inline") ].filter(Boolean);
+    btns.forEach(function(b) {
+        b.disabled = true;
+    });
+    contextBillingShowError("");
+    ZIYIT_API.adminContextBillingSave(n).then(function(cfg) {
+        renderContextBilling(cfg);
+        updateSystemInfo("扣除点数价格已保存");
+        showToast("扣除点数价格已保存", "success");
+    }).catch(function(err) {
+        const msg = injectionErrText(err);
+        contextBillingShowError(msg);
+        showToast("保存失败：" + msg, "error");
+    }).finally(function() {
+        btns.forEach(function(b) {
+            b.disabled = false;
+        });
+    });
+}
+function resetContextBilling() {
+    if (!canAccess(3)) {
+        alert("仅 Lv.3+ 管理员可重置扣除点数价格");
+        return;
+    }
+    if (!confirm("确定把扣除点数价格重置为默认值吗？")) return;
+    const btns = [ document.getElementById("reset-context-billing"), document.getElementById("context-billing-reset-inline") ].filter(Boolean);
+    btns.forEach(function(b) {
+        b.disabled = true;
+    });
+    contextBillingShowError("");
+    ZIYIT_API.adminContextBillingReset().then(function(cfg) {
+        renderContextBilling(cfg);
+        updateSystemInfo("扣除点数价格已重置为默认值");
+        showToast("已重置为默认值", "success");
+    }).catch(function(err) {
+        const msg = injectionErrText(err);
+        contextBillingShowError(msg);
+        showToast("重置失败：" + msg, "error");
+    }).finally(function() {
+        btns.forEach(function(b) {
+            b.disabled = false;
+        });
+    });
 }
 function injectionErrText(err) {
     if (err && err.data && err.data.detail) {
