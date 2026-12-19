@@ -916,6 +916,29 @@
                 });
             }
             return attempt();
+        }).then(function(res) {
+            // 后端 /mods/{id}/download 返回 {downloadUrl}，实际文件在 /downloads/... 且同样要求登录凭证；
+            // 若直接把链接交给 <a> 跳转，浏览器不会带 Authorization，会得到 401 Authorization required。
+            if (!res.ok) return res;
+            var ct = (res.headers.get("content-type") || "").toLowerCase();
+            if (ct.indexOf("application/json") === -1) return res;
+            return res.clone().json().catch(function() {
+                return null;
+            }).then(function(data) {
+                var link = data && (data.downloadUrl || data.download_url || data.url);
+                if (typeof link !== "string" || !link) return res;
+                var abs = link;
+                try {
+                    abs = new URL(link, res.url).href;
+                } catch (e) {}
+                if (!/^https?:/i.test(abs)) return res;
+                return fetch(abs, {
+                    headers: {
+                        Authorization: "Bearer " + token,
+                        "ngrok-skip-browser-warning": "1"
+                    }
+                });
+            });
         });
     }
     function downloadVirus(id, agreementVersion) {
